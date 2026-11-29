@@ -1,0 +1,64 @@
+# FleetPulse - puerta de entrada unica (Caddy 2)
+#
+# Variables esperadas (las inyecta Compose):
+#   SITE_ADDRESS       dominio publico (ej. fleetpulse.example.com) o ":80" detras de ALB
+#   ACME_EMAIL         correo para Let's Encrypt (no se usa si el TLS lo termina el ALB)
+#   GATEWAY_UPSTREAM   gateway:8080
+#   ASTRO_UPSTREAM     astro:4321
+#   KEYCLOAK_UPSTREAM  keycloak:8080
+#
+# Reglas:
+#   /auth/realms/* y /auth/resources/* -> Keycloak (login OIDC)
+#   /auth/*                            -> 404 (la consola /auth/admin NO se expone)
+#   /api/* y /ws/*                     -> API Gateway (incluye SSE/WebSocket)
+#   resto                              -> Astro
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Detras de un ALB o tunel HTTPS se confia en X-Forwarded-* de redes privadas.
+		trusted_proxies static private_ranges
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	@health path /healthz
+	handle @health {
+		respond "ok" 200
+	}
+
+	@keycloak path /auth/realms/* /auth/resources/*
+	handle @keycloak {
+		reverse_proxy {$KEYCLOAK_UPSTREAM}
+	}
+
+	# Cualquier otra ruta bajo /auth (incluida /auth/admin) no sale a internet.
+	handle /auth/* {
+		respond 404
+	}
+
+	# SSE y WebSocket: no almacenar en buffer la respuesta.
+	@stream path /ws/* /api/ws/* /api/stream/* /api/events/*
+	handle @stream {
+		reverse_proxy {$GATEWAY_UPSTREAM} {
+			flush_interval -1
+		}
+	}
+
+	@api path /api/*
+	handle @api {
+		reverse_proxy {$GATEWAY_UPSTREAM}
+	}
+
+	handle {
+		reverse_proxy {$ASTRO_UPSTREAM}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
