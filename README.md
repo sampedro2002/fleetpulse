@@ -7,10 +7,10 @@ This monorepo houses the Spring Boot backend services, React/Astro frontend apps
 
 | Path | Description |
 | --- | --- |
-| `backend/core-api` | Core domain API (Java 21, Spring Boot 3.5.x) |
-| `backend/gps-gateway` | GPS telemetry ingestion gateway (Java 21, Spring Boot 3.5.x) |
-| `backend/api-gateway` | Edge API gateway (Java 21, Spring Boot 3.5.x) |
-| `backend/assistant` | AI assistant service (Java 21, Spring Boot 3.5.x) |
+| `backend/core-api` | Core domain API (Java 21, Spring Boot 4.1.3) |
+| `backend/gps-gateway` | GPS telemetry ingestion gateway (Java 21, Spring Boot 4.1.3) |
+| `backend/api-gateway` | Edge API gateway (Java 21, Spring Boot 4.1.3) |
+| `backend/assistant` | AI assistant service (Java 21, Spring Boot 4.1.3) |
 | `apps/fleet` | Fleet operator web app (React 18, Vite, TypeScript; Tauri later) |
 | `apps/customer` | Customer portal web app (React 18, Vite, TypeScript) |
 | `apps/landing` | Public landing site (Astro) |
@@ -26,8 +26,8 @@ This monorepo houses the Spring Boot backend services, React/Astro frontend apps
 
 ## Prerequisites
 
-- **Node.js** 20+ and **pnpm** 10+
-- **Java 21** (JDK 21) and **Gradle** (for backend services)
+- **Node.js** 20+ and **pnpm** 12.23.0 (pinned by `packageManager` in `package.json`)
+- **Java 21** (JDK 21). No need to install Gradle: use the wrapper `./gradlew` (Gradle 8.14.8).
 - **Docker** and **Docker Compose** (for local infrastructure)
 
 ## Getting Started
@@ -44,7 +44,11 @@ This monorepo houses the Spring Boot backend services, React/Astro frontend apps
    ```bash
    pnpm turbo run build
    ```
-4. Start the local infrastructure services:
+4. Build the backend:
+   ```bash
+   ./gradlew build
+   ```
+5. Start the local infrastructure services:
    ```bash
    docker compose -f infra/compose.yaml up
    ```
