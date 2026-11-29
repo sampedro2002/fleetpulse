@@ -54,4 +54,4 @@ DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:55432/postgres?sslmode=di
 ```
 
 This is a verification aid, not the architecture being proposed: FleetPulse
-should use the `pgvector/pgvector:pg16` container (or its managed PostgreSQL 16).
+should use the `pgvector/pgvector:0.8.7-pg16` container (or its managed PostgreSQL 16).

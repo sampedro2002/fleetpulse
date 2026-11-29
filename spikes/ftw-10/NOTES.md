@@ -126,7 +126,7 @@ decision rules - those stay in FleetPulse services.
 
 ### What was done
 
-`rag/compose.yaml` runs `pgvector/pgvector:pg16` on port 55432 with fixed local
+`rag/compose.yaml` runs `pgvector/pgvector:0.8.7-pg16` on port 55432 with fixed local
 credentials in `.env.example` (no real secrets). `rag/rag_spike.py` (uv project)
 loads three short docs written for this spike - plans and pricing, SOS handling,
 engine-stop rules - chunks them, embeds them, stores them in a `vector` column,
@@ -193,7 +193,7 @@ Top chunks by cosine similarity:
 DEMO: no API key set, so retrieved chunks are printed instead of an LLM answer.
 ```
 
-The Docker image `pgvector/pgvector:pg16` itself was **not verified** (daemon
+The Docker image `pgvector/pgvector:0.8.7-pg16` itself was **not verified** (daemon
 permission denied). Provider answers were **not verified** (no API keys), only the
 demo fallback. The low first-question similarity scores are expected from a
 hashing demo, not from a trained embedding model.

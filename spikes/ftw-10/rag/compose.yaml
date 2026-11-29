@@ -1,7 +1,7 @@
 # FTW-10: PostgreSQL 16 with the pgvector extension for the RAG spike.
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg16
     container_name: fleetpulse-ftw10-pgvector
     restart: unless-stopped
     environment:

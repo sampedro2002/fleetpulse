@@ -1,6 +1,7 @@
+# Image tags are pinned on purpose; bump them in a PR, never use floating tags.
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg16
     container_name: fleetpulse-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-fleetpulse}
@@ -12,7 +13,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   mongodb:
-    image: mongo:8
+    image: mongo:8.0.38
     container_name: fleetpulse-mongodb
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-fleetpulse}
@@ -23,7 +24,7 @@ services:
       - mongodb_data:/data/db
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     container_name: fleetpulse-redis
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -31,7 +32,7 @@ services:
       - redis_data:/data
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    image: quay.io/keycloak/keycloak:26.0.8
     container_name: fleetpulse-keycloak
     command: start-dev
     environment:
