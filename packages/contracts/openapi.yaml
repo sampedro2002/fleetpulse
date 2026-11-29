@@ -1,0 +1,6 @@
+openapi: 3.1.0
+info:
+  title: FleetPulse API
+  version: 0.1.0
+  description: Shared OpenAPI 3.1 contract placeholder for FleetPulse services.
+paths: {}

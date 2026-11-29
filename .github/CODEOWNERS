@@ -1,0 +1,19 @@
+# Code owners for FleetPulse monorepo
+
+# Bruno - infra, .github, docs, backend architecture
+/infra/ @sampedro2002
+/.github/ @sampedro2002
+/docs/ @sampedro2002
+/settings.gradle.kts @sampedro2002
+/build.gradle.kts @sampedro2002
+
+# Esteban - backend services and API contracts
+# TODO: add GitHub handle for Esteban
+# /backend/ @esteban-handle
+# /packages/contracts/ @esteban-handle
+
+# Daniel - frontend apps, shared UI, and E2E tests
+# TODO: add GitHub handle for Daniel
+# /apps/ @daniel-handle
+# /packages/ui/ @daniel-handle
+# /tests/e2e/ @daniel-handle
