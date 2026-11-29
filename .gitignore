@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 .pnpm-store/
+# pnpm is the only package manager at the root
+/package-lock.json
+/yarn.lock
 
 # Turborepo / Build outputs
 .turbo/

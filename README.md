@@ -26,7 +26,7 @@ This monorepo houses the Spring Boot backend services, React/Astro frontend apps
 
 ## Prerequisites
 
-- **Node.js** 20+ and **pnpm** 12.23.0 (pinned by `packageManager` in `package.json`)
+- **Node.js 24 LTS** (pinned in `.node-version`) and **pnpm** 12.23.0 (pinned by `packageManager` in `package.json`). Use pnpm only; do not run `npm install` at the root.
 - **Java 21** (JDK 21). No need to install Gradle: use the wrapper `./gradlew` (Gradle 8.14.8).
 - **Docker** and **Docker Compose** (for local infrastructure)
 
