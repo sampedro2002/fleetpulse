@@ -1,0 +1,55 @@
+# Commitlint - FTW-33
+#
+# Separate workflow on purpose: ci.yml belongs to FTW-42 and is edited there.
+# This one only lints the commit messages of a pull request against dev / test /
+# main, using the rules in commitlint.config.js.
+#
+# fetch-depth: 0 is required so `--from <base.sha> --to <head.sha>` can see the
+# whole range; with the default shallow clone commitlint cannot resolve it.
+#
+# All actions are pinned to a full commit SHA, same policy as FTW-42. Never
+# replace a SHA with a floating tag.
+
+name: Commitlint
+
+on:
+  pull_request:
+    branches: [dev, test, main]
+
+concurrency:
+  group: commitlint-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  commitlint:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
+        with:
+          fetch-depth: 0
+
+      # pnpm must be installed before setup-node so it can hash the lockfile.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.1.0
+        # Version comes from "packageManager" in package.json.
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint commit messages
+        run: |
+          pnpm exec commitlint \
+            --from "${{ github.event.pull_request.base.sha }}" \
+            --to "${{ github.event.pull_request.head.sha }}" \
+            --verbose
