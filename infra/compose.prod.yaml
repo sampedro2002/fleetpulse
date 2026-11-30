@@ -170,6 +170,9 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/fleetpulse/protocol/openid-connect/certs
       KEYCLOAK_BACKEND_SECRET: "${KEYCLOAK_BACKEND_SECRET:?Define KEYCLOAK_BACKEND_SECRET in .env}"
       N8N_WEBHOOK_URL: http://n8n:5678/webhook
+      AWS_REGION: "${AWS_REGION:-us-east-1}"
+      DYNAMODB_ENDPOINT: ""
+      DYNAMODB_AUDIT_TABLE: "fleetpulse-prod-command-audit"
       PUBLIC_BASE_URL: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}"
       SENTRY_DSN: "${SENTRY_DSN:-}"
       SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-production}"

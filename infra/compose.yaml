@@ -1,5 +1,5 @@
 # Image tags are pinned on purpose; bump them in a PR, never use floating tags.
-# Local development infrastructure (FTW-32 + FTW-5/6/7/28).
+# Local development infrastructure (FTW-32 + FTW-5/6/7/28/96).
 services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg16
@@ -64,6 +64,37 @@ services:
       timeout: 5s
       retries: 10
 
+  dynamodb:
+    image: amazon/dynamodb-local:2.6.1
+    container_name: fleetpulse-dynamodb
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/home/dynamodblocal/data"]
+    ports:
+      - "${DYNAMODB_PORT:-8000}:8000"
+    volumes:
+      - dynamodb_data:/home/dynamodblocal/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:8000/shell/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  dynamodb-init:
+    image: amazon/aws-cli:2.22.35
+    container_name: fleetpulse-dynamodb-init
+    restart: "no"
+    depends_on:
+      dynamodb:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+      DYNAMODB_AUDIT_TABLE: ${DYNAMODB_AUDIT_TABLE:-command_audit}
+    entrypoint: ["bash", "/init/create-tables.sh"]
+    volumes:
+      - ./db/dynamodb:/init:ro
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.8
     container_name: fleetpulse-keycloak
@@ -78,3 +109,4 @@ volumes:
   postgres_data:
   mongodb_data:
   redis_data:
+  dynamodb_data:
