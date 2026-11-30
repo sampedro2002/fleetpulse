@@ -1,3 +1,40 @@
-# Specs
+# Specs (Spec-Driven Development)
 
-Placeholder for Spec-Driven Development (SDD) feature specifications (`FTW-xx.md`).
+This folder holds one specification per Jira task, written **before** the code
+(course requirement #23, SDD). Confluence: *FleetPulseWeb > 10. Planning > 10.4
+Spec-Driven Development (SDD)*.
+
+In FleetPulse, SDD means that the contract (OpenAPI, GraphQL schema, event or UI) and the
+Given / When / Then acceptance criteria are agreed before the code. ODD (observability-driven
+development) means that logs, metrics and Sentry errors are defined with each feature
+(Confluence *9. Decisions*, open points).
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| [`_template.md`](_template.md) | The template. Copy it for every task |
+| `FTW-<n>.md` | The spec of one task, named with its Jira key |
+| [`FTW-32.md`](FTW-32.md) | Complete example: the monorepo task |
+
+## How to use it
+
+1. Before you move a task to **In progress**, copy the template:
+   ```bash
+   cp specs/_template.md specs/FTW-<n>.md
+   ```
+2. Fill every section: context, requirement (#1 to #26 and US / FR), contract, Given / When /
+   Then criteria, test plan, observability, and the QA and production impact.
+3. Commit the spec as the first commit of the task branch
+   (`docs(FTW-<n>): add SDD spec`) and link it in the Jira task.
+4. Keep the spec up to date while you work. In the PR, fill the **SDD Spec** line of the PR
+   template with `specs/FTW-<n>.md`.
+
+## Rule (Definition of Ready)
+
+From Sprint 2, **no task moves to In progress without its spec linked in Jira**. It is one item
+of the Definition of Ready in Confluence *10.5 Documentation and backlog audit*. Reviewers
+check that the PR matches its spec, as part of the
+[Definition of Done](../docs/definition-of-done.md) ("SDD specs updated").
+Spikes and documentation-only tasks may write "not applicable" in the sections that do not
+apply, but still need the spec.
