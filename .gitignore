@@ -32,6 +32,15 @@ out/
 .env.local
 .env.*.local
 
+# Terraform (FTW-48): never commit state, plans, filled tfvars or backend.hcl
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!*.tfvars.example
+backend.hcl
+
 # OS
 .DS_Store
 Thumbs.db

@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored) and fill in your real values.
+# Never commit terraform.tfvars.
+
+admin_cidr = "203.0.113.10/32" # replace with your office/home IP or CIDR
+
+# Optional overrides:
+# aws_region       = "us-east-1"
+# instance_type    = "t3.medium"
+# root_volume_size = 60
+# gps_cidr_blocks  = ["200.100.50.0/24"]
