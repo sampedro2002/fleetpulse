@@ -41,6 +41,30 @@ services:
     ports:
       - "${KEYCLOAK_PORT:-8080}:8080"
 
+  # API Gateway (FTW-50). Single HTTP edge in front of core-api and assistant:
+  # validates the Keycloak JWT, applies the rate limit and adds the security
+  # headers. Build from source because there is no published image yet.
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: backend/api-gateway/Dockerfile
+    container_name: fleetpulse-api-gateway
+    environment:
+      SERVER_PORT: 8080
+      CORE_API_URI: ${CORE_API_URI:-http://core-api:8081}
+      ASSISTANT_URI: ${ASSISTANT_URI:-http://assistant:8080}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/fleetpulse}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4321,http://localhost:5173}
+    ports:
+      # Keycloak already publishes 8080 on the host; the gateway gets 8081
+      # locally. Inside the compose network both still listen on 8080.
+      - "${GATEWAY_PORT:-8081}:8080"
+    depends_on:
+      - redis
+      - keycloak
+
 volumes:
   postgres_data:
   mongodb_data:
