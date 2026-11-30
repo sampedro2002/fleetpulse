@@ -1,0 +1,16 @@
+# Keep the build context small: only what Gradle needs to produce the jars.
+.git
+**/build/
+node_modules
+**/node_modules
+.env
+.env.*
+!.env.example
+docs
+specs
+apps
+packages
+tests
+automation
+spikes
+.turbo
