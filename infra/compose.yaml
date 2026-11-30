@@ -1,4 +1,5 @@
 # Image tags are pinned on purpose; bump them in a PR, never use floating tags.
+# Local development infrastructure (FTW-32 + FTW-5/6/7/28/96).
 services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg16
@@ -11,6 +12,13 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./db/init-keycloak.sql:/docker-entrypoint-initdb.d/00-init-keycloak.sql:ro
+      - ./db/postgres/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fleetpulse} -d ${POSTGRES_DB:-fleetpulse}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   mongodb:
     image: mongo:8.0.38
@@ -18,18 +26,74 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-fleetpulse}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-fleetpulse_dev_password}
+      MONGO_INITDB_DATABASE: fleetpulse
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:-fleetpulse}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:-fleetpulse_dev_password}
     ports:
       - "${MONGO_PORT:-27017}:27017"
     volumes:
       - mongodb_data:/data/db
+      - ./db/mongo/init-mongo.js:/docker-entrypoint-initdb.d/10-init-mongo.js:ro
+      - ./db/mongo/init-users.js:/docker-entrypoint-initdb.d/20-init-users.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u ${MONGO_INITDB_ROOT_USERNAME:-fleetpulse} -p ${MONGO_INITDB_ROOT_PASSWORD:-fleetpulse_dev_password} --authenticationDatabase admin --eval 'db.runCommand({ ping: 1 }).ok' | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7.4.12-alpine
     container_name: fleetpulse-redis
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 192mb
+      - --maxmemory-policy
+      - volatile-lru
+      - --notify-keyspace-events
+      - Ex
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  dynamodb:
+    image: amazon/dynamodb-local:2.6.1
+    container_name: fleetpulse-dynamodb
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/home/dynamodblocal/data"]
+    ports:
+      - "${DYNAMODB_PORT:-8000}:8000"
+    volumes:
+      - dynamodb_data:/home/dynamodblocal/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:8000/shell/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  dynamodb-init:
+    image: amazon/aws-cli:2.22.35
+    container_name: fleetpulse-dynamodb-init
+    restart: "no"
+    depends_on:
+      dynamodb:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+      DYNAMODB_AUDIT_TABLE: ${DYNAMODB_AUDIT_TABLE:-command_audit}
+    entrypoint: ["bash", "/init/create-tables.sh"]
+    volumes:
+      - ./db/dynamodb:/init:ro
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.8
@@ -45,3 +109,4 @@ volumes:
   postgres_data:
   mongodb_data:
   redis_data:
+  dynamodb_data:
