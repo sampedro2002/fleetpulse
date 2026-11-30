@@ -34,10 +34,14 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.8
     container_name: fleetpulse-keycloak
-    command: start-dev
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_dev_password}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
+      KEYCLOAK_BACKEND_SECRET: ${KEYCLOAK_BACKEND_SECRET:-change-me}
+      FLEETPULSE_DOMAIN: ${FLEETPULSE_DOMAIN:-fleetpulse.example.com}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
     ports:
       - "${KEYCLOAK_PORT:-8080}:8080"
 
