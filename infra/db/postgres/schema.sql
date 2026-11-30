@@ -1,8 +1,12 @@
 -- =============================================================================
 -- FleetPulseWeb - PostgreSQL 16 + pgvector Relational Schema
 -- Jira: FTW-5 · Confluence: 5.1 PostgreSQL entity-relationship diagram
--- Note: GPS position history lives in MongoDB (FTW-6); live state in Redis
---       (FTW-7); credentials and roles in Keycloak (separate database).
+-- Note:
+--   - GPS position history lives in MongoDB (FTW-6, 5.2).
+--   - Live state lives in Redis (FTW-7, 5.3).
+--   - Immutable engine/door command audit log lives in Amazon DynamoDB
+--     (FTW-96, 5.4, ADR-025). PostgreSQL keeps operational state only.
+--   - Credentials and roles live in Keycloak (separate database).
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -137,7 +141,7 @@ CREATE TABLE IF NOT EXISTS engine_request (
     answered_at TIMESTAMPTZ
 );
 
--- 12. Vehicle Commands (engine/door hardware commands)
+-- 12. Vehicle Commands (operational state; immutable audit is in DynamoDB 5.4)
 CREATE TABLE IF NOT EXISTS vehicle_command (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     vehicle_id UUID NOT NULL REFERENCES vehicle (id),
@@ -151,40 +155,7 @@ CREATE TABLE IF NOT EXISTS vehicle_command (
     result_at TIMESTAMPTZ
 );
 
--- 13. Immutable Command Audit Log (append-only; cannot be updated or deleted)
-CREATE TABLE IF NOT EXISTS command_audit_event (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    account_id UUID NOT NULL REFERENCES account (id),
-    vehicle_id UUID NOT NULL REFERENCES vehicle (id),
-    command_id UUID REFERENCES vehicle_command (id),
-    engine_request_id UUID REFERENCES engine_request (id),
-    actor_id UUID REFERENCES user_profile (id),
-    previous_status VARCHAR(20),
-    new_status VARCHAR(20) NOT NULL,
-    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    result VARCHAR(40) NOT NULL,
-    CHECK (
-        (command_id IS NOT NULL AND engine_request_id IS NULL) OR
-        (command_id IS NULL AND engine_request_id IS NOT NULL)
-    )
-);
-
-CREATE OR REPLACE FUNCTION prevent_audit_modification()
-RETURNS TRIGGER AS $$
-BEGIN
-    RAISE EXCEPTION 'command_audit_event is append-only and cannot be updated or deleted';
-END;
-$$ LANGUAGE plpgsql;
-
-DROP TRIGGER IF EXISTS trg_command_audit_immutable ON command_audit_event;
-CREATE TRIGGER trg_command_audit_immutable
-    BEFORE UPDATE OR DELETE ON command_audit_event
-    FOR EACH ROW
-    EXECUTE FUNCTION prevent_audit_modification();
-
-REVOKE UPDATE, DELETE, TRUNCATE ON command_audit_event FROM PUBLIC;
-
--- 14. Payments & Subscriptions (Stripe / PayPal sandbox)
+-- 13. Payments & Subscriptions (Stripe / PayPal sandbox)
 CREATE TABLE IF NOT EXISTS payment (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     account_id UUID NOT NULL REFERENCES account (id),
@@ -196,7 +167,7 @@ CREATE TABLE IF NOT EXISTS payment (
     paid_at TIMESTAMPTZ
 );
 
--- 15. Knowledge Chunks for AI Assistant RAG (pgvector)
+-- 14. Knowledge Chunks for AI Assistant RAG (pgvector)
 CREATE TABLE IF NOT EXISTS knowledge_chunk (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     account_id UUID NOT NULL REFERENCES account (id) ON DELETE CASCADE,
@@ -218,7 +189,5 @@ CREATE INDEX IF NOT EXISTS idx_alert_vehicle_open ON alert (vehicle_id, started_
 CREATE INDEX IF NOT EXISTS idx_sos_vehicle_raised ON sos_event (vehicle_id, raised_at DESC);
 CREATE INDEX IF NOT EXISTS idx_engine_request_vehicle ON engine_request (vehicle_id, status);
 CREATE INDEX IF NOT EXISTS idx_vehicle_command_vehicle_created ON vehicle_command (vehicle_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_command_audit_account_occurred ON command_audit_event (account_id, occurred_at DESC);
-CREATE INDEX IF NOT EXISTS idx_command_audit_vehicle ON command_audit_event (vehicle_id, occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_payment_account ON payment (account_id, paid_at DESC);
 CREATE INDEX IF NOT EXISTS idx_knowledge_chunk_account ON knowledge_chunk (account_id);
