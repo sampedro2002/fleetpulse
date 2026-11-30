@@ -1,3 +1,140 @@
+# =============================================================================
+# API Gateway (Spring Cloud Gateway, reactive) - FTW-50
+#
+# Single API edge: validates the Keycloak JWT, applies per-route rate limiting,
+# routes to core-api / assistant and adds security headers + X-Request-Id.
+# References: Confluence 4.2 (containers and routes), 5.3 (Redis keys),
+# docs/adr/ADR-015-api-gateway.md
+#
+# Prefix note: in Spring Cloud Gateway 5.x (train 2025.1.x) every property
+# lives under `spring.cloud.gateway.server.webflux.*`, never under
+# `spring.cloud.gateway.*`.
+# =============================================================================
+server:
+  port: ${SERVER_PORT:8080}
+
 spring:
   application:
     name: api-gateway
+
+  # Redis: the gateway rate limiter lives here (ratelimit:* keys from 5.3).
+  # In QA/PROD Redis is a container on the EC2 host (Confluence 6.2); the same
+  # REDIS_HOST / REDIS_PORT variables point at it.
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+
+  # JWT validation. issuer-uri points at the public Keycloak realm; the
+  # gateway resolves the JWKS by itself and answers 401 without touching the
+  # backends when the token is not valid.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/fleetpulse}
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000          # ms (Integer in HttpClientProperties)
+            response-timeout: 30s          # Duration
+
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4321,http://localhost:5173}
+                allowed-methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+                allowed-headers: '*'
+                allow-credentials: true
+                max-age: 3600
+
+          # Applies to every route. Uses the `rateLimiter` and `keyResolver`
+          # beans (no need to name them per route) and answers 429 once the
+          # limit is exceeded.
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                status-code: TOO_MANY_REQUESTS
+                deny-empty-key: true
+
+          # Order matters: the public routes with their own limit come before
+          # /api/**. Service names per 4.2: core-api, assistant, api-gateway.
+          routes:
+            - id: track
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/api/public/track/**
+            - id: track-root
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/api/public/track
+            - id: osmand
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/api/osmand
+            - id: osmand-sub
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/api/osmand/**
+            - id: api
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/api/**
+            - id: graphql
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/graphql
+            - id: graphql-sub
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/graphql/**
+            - id: ws
+              uri: ${CORE_API_URI:http://core-api:8081}
+              predicates:
+                - Path=/ws/**
+            - id: assistant
+              uri: ${ASSISTANT_URI:http://assistant:8080}
+              predicates:
+                - Path=/assistant/**
+
+# Paths without JWT (explicit list, see 4.2 "public routes"): health, the
+# client link with share_token, OsmAnd ingestion and public position reads.
+fleetpulse:
+  gateway:
+    security:
+      public-paths:
+        - /actuator/health
+        - /actuator/info
+        - /healthz
+        - /api/public/**
+        - /api/osmand
+        - /api/osmand/**
+        - /api/positions
+  ratelimit:
+    # Fixed window in seconds; the key is ratelimit:{scope}:{key}:{bucket}.
+    window-seconds: 60
+    default-rate: 20
+    routes:
+      track: 5          # /api/public/track/** by IP
+      track-root: 5
+      osmand: 1         # /api/osmand by IMEI (1 frame/second)
+      osmand-sub: 1
+      api: 60
+      graphql: 30
+      graphql-sub: 30
+      ws: 60
+      assistant: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
