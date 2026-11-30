@@ -1,0 +1,171 @@
+# Deploy - FTW-42
+#
+# push to `test` -> QA, push to `main` -> production (Confluence 6.1).
+# Each environment is a GitHub Environment (`qa`, `prod`) so Bruno can add
+# required reviewers to `prod` and scope the secrets per environment.
+#
+# Three jobs:
+#   1. discover       - lists the backend services that ship a Dockerfile.
+#   2. build-images   - builds and pushes one image per discovered service,
+#                       tagged with the commit sha and with the environment.
+#   3. deploy         - SSH into the EC2 for that environment and runs
+#                       `docker compose -f infra/compose.<env>.yaml pull && up -d`.
+#
+# The deploy step is deliberately strict (fail-fast, exit 1 with a clear
+# message) instead of falling back to infra/compose.yaml, which holds local
+# development settings (Keycloak start-dev, default passwords) and must never
+# reach QA or production. The four backend images are exported as
+# CORE_API_IMAGE / GPS_GATEWAY_IMAGE / API_GATEWAY_IMAGE / ASSISTANT_IMAGE
+# pointing at the exact <user>/fleetpulse-<svc>:<github.sha> that was just
+# pushed, so `compose.<env>.yaml` (FTW-5) pulls what this run built.
+#
+# The matrix is discovered at runtime: adding a Dockerfile is enough to get the
+# service published, no workflow edit needed.
+#
+# All actions are pinned to a full commit SHA.
+
+name: Deploy
+
+on:
+  push:
+    branches: [test, main]
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  discover:
+    name: Discover services with a Dockerfile
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.list.outputs.services }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
+
+      - name: List backend services that have a Dockerfile
+        id: list
+        # Pure shell so there is no jq dependency: build the JSON array by hand.
+        run: |
+          services=""
+          for dockerfile in backend/*/Dockerfile; do
+            [ -f "$dockerfile" ] || continue
+            name=$(basename "$(dirname "$dockerfile")")
+            services="${services:+$services,}\"${name}\""
+          done
+          if [ -z "$services" ]; then
+            echo "::error::No backend/*/Dockerfile found; nothing to publish."
+            exit 1
+          fi
+          services="[${services}]"
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+          echo "Discovered services: $services"
+
+  build-images:
+    name: Build & push ${{ matrix.service }}
+    needs: discover
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.discover.outputs.services) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.11.1
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.4.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.18.0
+        with:
+          context: .
+          file: backend/${{ matrix.service }}/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/fleetpulse-${{ matrix.service }}:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/fleetpulse-${{ matrix.service }}:${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to ${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
+    needs: build-images
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
+
+      # The remote path, branch and sha are inlined by the runner, because the
+      # SSH action only forwards the variables listed in `envs:`.
+      # Default user is ec2-user: FTW-48 provisions Amazon Linux 2023.
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
+        with:
+          host: ${{ github.ref == 'refs/heads/main' && secrets.PROD_HOST || secrets.QA_HOST }}
+          username: ${{ secrets.SSH_USER || 'ec2-user' }}
+          key: ${{ secrets.SSH_KEY }}
+          envs: DOCKERHUB_USERNAME
+          script: |
+            set -euo pipefail
+
+            if [ -z "${DOCKERHUB_USERNAME:-}" ]; then
+              echo "ERROR: DOCKERHUB_USERNAME is empty (repository secret missing)."
+              exit 1
+            fi
+
+            if [ ! -d "$HOME/fleetpulse" ]; then
+              echo "ERROR: $HOME/fleetpulse does not exist on this host."
+              echo "Bootstrap the server first (docs/devops/ci-cd.md, section 5):"
+              echo "  git clone <repo-url> $HOME/fleetpulse"
+              echo "  cp $HOME/fleetpulse/.env.example $HOME/fleetpulse/.env  # fill in the secrets"
+              exit 1
+            fi
+            cd "$HOME/fleetpulse"
+
+            git fetch --prune origin
+            git checkout ${{ github.ref_name }}
+            git pull --ff-only origin ${{ github.ref_name }}
+
+            # Hard fail if the environment compose file is missing: falling
+            # back to infra/compose.yaml would ship local dev settings
+            # (Keycloak start-dev, default passwords) to QA/PROD.
+            COMPOSE_FILE="infra/compose.${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}.yaml"
+            if [ ! -f "$COMPOSE_FILE" ]; then
+              echo "ERROR: $COMPOSE_FILE not found in $HOME/fleetpulse."
+              echo "It comes from the FTW-5 infrastructure branch; infra/compose.yaml is for local development only."
+              exit 1
+            fi
+
+            # Pin the four backend images to the sha this run pushed.
+            # compose.qa/prod.yaml interpolate CORE_API_IMAGE, GPS_GATEWAY_IMAGE,
+            # API_GATEWAY_IMAGE and ASSISTANT_IMAGE before their
+            # fleetpulse-<svc>:<env> defaults, so export wins over .env.
+            export CORE_API_IMAGE="$DOCKERHUB_USERNAME/fleetpulse-core-api:${{ github.sha }}"
+            export GPS_GATEWAY_IMAGE="$DOCKERHUB_USERNAME/fleetpulse-gps-gateway:${{ github.sha }}"
+            export API_GATEWAY_IMAGE="$DOCKERHUB_USERNAME/fleetpulse-api-gateway:${{ github.sha }}"
+            export ASSISTANT_IMAGE="$DOCKERHUB_USERNAME/fleetpulse-assistant:${{ github.sha }}"
+
+            if [ -f .env ]; then
+              ENV_FILE="--env-file .env"
+            else
+              echo "WARNING: $HOME/fleetpulse/.env not found; relying on compose defaults (likely to fail on required variables)."
+              ENV_FILE=""
+            fi
+
+            docker compose $ENV_FILE -f "$COMPOSE_FILE" pull
+            docker compose $ENV_FILE -f "$COMPOSE_FILE" up -d --remove-orphans
+            docker image prune -f
