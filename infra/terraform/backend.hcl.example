@@ -1,0 +1,14 @@
+# Copy to backend.hcl (git-ignored) and fill in the real values.
+# NEVER commit a filled backend.hcl or put real account data in this file.
+#
+#   cd infra/terraform/envs/<qa|prod>
+#   cp ../../backend.hcl.example ../../backend.hcl   # then edit the key line
+#   terraform init -backend-config=../../backend.hcl
+#
+# One state per environment: the `key` must differ between QA and PROD.
+
+bucket         = "fleetpulse-terraform-state-REPLACE_WITH_ACCOUNT_ID"
+key            = "fleetpulse/qa/terraform.tfstate" # fleetpulse/prod/terraform.tfstate in prod
+region         = "us-east-1"
+dynamodb_table = "fleetpulse-terraform-locks"
+encrypt        = true
