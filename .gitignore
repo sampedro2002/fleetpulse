@@ -31,6 +31,8 @@ out/
 .env
 .env.local
 .env.*.local
+public/config.json
+**/public/config.json
 
 # Terraform (FTW-48): never commit state, plans, filled tfvars or backend.hcl
 **/.terraform/
