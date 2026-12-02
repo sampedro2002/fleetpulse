@@ -58,9 +58,9 @@
         "post.logout.redirect.uris": "http://localhost:5173/*##https://qa.${env.FLEETPULSE_DOMAIN:fleetpulse.example.com}/*##https://${env.FLEETPULSE_DOMAIN:fleetpulse.example.com}/*"
       },
       "redirectUris": [
-        "http://localhost:5173/callback",
-        "https://qa.${env.FLEETPULSE_DOMAIN:fleetpulse.example.com}/callback",
-        "https://${env.FLEETPULSE_DOMAIN:fleetpulse.example.com}/callback"
+        "http://localhost:5173/app/callback",
+        "https://qa.${env.FLEETPULSE_DOMAIN:fleetpulse.example.com}/app/callback",
+        "https://${env.FLEETPULSE_DOMAIN:fleetpulse.example.com}/app/callback"
       ],
       "webOrigins": [
         "http://localhost:5173",
