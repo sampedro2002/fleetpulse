@@ -42,7 +42,7 @@ In `infra/compose.qa.yaml` and `infra/compose.prod.yaml`, the `keycloak` service
 1. Generate new high-entropy random values (`openssl rand -base64 32`) in AWS Secrets Manager for:
    - `KEYCLOAK_ADMIN_PASSWORD` (and remove any temporary bootstrap `admin` password if rotated via Admin Console)
    - `KEYCLOAK_BACKEND_SECRET` (update both Keycloak client credentials for `fleetpulse-backend` and `core-api` / `api-gateway` secret env)
-2. Never commit `.env` or plaintext secrets to Git; `.env.example` keeps `change-me` placeholders only.
+2. Never commit `infra/.env` or plaintext secrets to Git; `infra/.env.example` keeps `change-me` placeholders only.
 3. Update the `fleetpulse-backend` client secret in Keycloak Admin Console (`Clients -> fleetpulse-backend -> Credentials -> Regenerate`) or re-import with the new `KEYCLOAK_BACKEND_SECRET` environment variable.
 4. Restart `keycloak`, `api-gateway`, and `core-api` (`docker compose -f infra/compose.<env>.yaml up -d`) and verify OIDC discovery (`GET ${KEYCLOAK_PUBLIC_URL}/realms/fleetpulse/.well-known/openid-configuration`).
 

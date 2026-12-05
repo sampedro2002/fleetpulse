@@ -36,7 +36,6 @@ on:
     branches: [test, main]
     paths-ignore:
       - 'docs/**'
-      - 'specs/**'
       - '**.md'
 
 concurrency:
@@ -75,13 +74,13 @@ jobs:
         # Pure shell so there is no jq dependency: build the JSON array by hand.
         run: |
           services=""
-          for dockerfile in backend/*/Dockerfile; do
+          for dockerfile in backend/services/*/Dockerfile; do
             [ -f "$dockerfile" ] || continue
             name=$(basename "$(dirname "$dockerfile")")
             services="${services:+$services,}\"${name}\""
           done
           if [ -z "$services" ]; then
-            echo "::error::No backend/*/Dockerfile found; nothing to publish."
+            echo "::error::No backend/services/*/Dockerfile found; nothing to publish."
             exit 1
           fi
           services="[${services}]"
@@ -127,7 +126,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.18.0
         with:
           context: .
-          file: backend/${{ matrix.service }}/Dockerfile
+          file: backend/services/${{ matrix.service }}/Dockerfile
           push: true
           labels: |
             org.opencontainers.image.version=${{ needs.discover.outputs.version }}
@@ -172,7 +171,7 @@ jobs:
               echo "ERROR: $HOME/fleetpulse does not exist on this host."
               echo "Bootstrap the server first (docs/devops/ci-cd.md, section 5):"
               echo "  git clone <repo-url> $HOME/fleetpulse"
-              echo "  cp $HOME/fleetpulse/.env.example $HOME/fleetpulse/.env  # fill in the secrets"
+              echo "  cp $HOME/fleetpulse/infra/.env.example $HOME/fleetpulse/infra/.env  # fill in the secrets"
               exit 1
             fi
             cd "$HOME/fleetpulse"
@@ -200,10 +199,10 @@ jobs:
             export API_GATEWAY_IMAGE="$DOCKERHUB_USERNAME/fleetpulse:api-gateway-${{ github.sha }}"
             export ASSISTANT_IMAGE="$DOCKERHUB_USERNAME/fleetpulse:assistant-${{ github.sha }}"
 
-            if [ -f .env ]; then
-              ENV_FILE="--env-file .env"
+            if [ -f infra/.env ]; then
+              ENV_FILE="--env-file infra/.env"
             else
-              echo "WARNING: $HOME/fleetpulse/.env not found; relying on compose defaults (likely to fail on required variables)."
+              echo "WARNING: $HOME/fleetpulse/infra/.env not found; relying on compose defaults (likely to fail on required variables)."
               ENV_FILE=""
             fi
 

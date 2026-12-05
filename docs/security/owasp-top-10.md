@@ -3,7 +3,7 @@
 Repository copy of Confluence *FleetPulseWeb > 7. Security > 7.2 OWASP Top 10 (2021)*
 (Jira [FTW-37](https://brunosapedro123.atlassian.net/browse/FTW-37), course requirement #26).
 Confluence is the main page; this file keeps the matrix next to the code so reviewers can
-check a PR against it. Spec: [`specs/FTW-37.md`](../../specs/FTW-37.md).
+check a PR against it. Spec: [`docs/specs/FTW-37.md`](../specs/FTW-37.md).
 
 Sources of the controls: 7.1 Keycloak, roles and permission matrix (FTW-8), 6.1 Containers,
 CI/CD and PR workflow, 6.2 AWS cloud infrastructure, 4.6 to 4.8 APIs, 5.x Data and the ADRs in
@@ -50,10 +50,10 @@ What the code on `dev` already shows for each control. **Done** = present in the
 
 | Risk | Status | Evidence in the repository | Still missing (task) |
 | --- | --- | --- | --- |
-| A01 | Partial | The gateway validates the Keycloak JWT (`backend/api-gateway/.../config/SecurityConfig.java`, OAuth2 Resource Server); roles defined in `infra/keycloak/realm-fleetpulse.json` | `@PreAuthorize` and permission tests in the Core API (FTW-94); expiring links (FTW-73) |
+| A01 | Partial | The gateway validates the Keycloak JWT (`backend/services/api-gateway/.../config/SecurityConfig.java`, OAuth2 Resource Server); roles defined in `infra/keycloak/realm-fleetpulse.json` | `@PreAuthorize` and permission tests in the Core API (FTW-94); expiring links (FTW-73) |
 | A02 | Partial | HSTS in `SecurityHeadersWebFilter.java` and `infra/Caddyfile`; secrets read from AWS Secrets Manager in `infra/terraform/modules/compute`; `.env.example` holds no real secrets | Cloudflare TLS and WAF (FTW-49); Stripe Checkout (FTW-77) |
 | A03 | Planned | No request validation yet | Bean Validation and tests (FTW-55); GraphQL endpoint (FTW-44); ZAP (FTW-101) |
-| A04 | Partial | Engine stop safety rules in `backend/core-api/.../commands/domain/SafeParkedPolicy.java` (FTW-87); SDD specs in `specs/` | Acceptance tests (FTW-97) |
+| A04 | Partial | Engine stop safety rules in `backend/services/core-api/.../commands/domain/SafeParkedPolicy.java` (FTW-87); SDD specs in `docs/specs/` | Acceptance tests (FTW-97) |
 | A05 | Partial | `SecurityHeadersWebFilter.java` sets CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` and removes `Server`; CORS per environment in `application.yml`, `infra/compose.qa.yaml` and `infra/compose.prod.yaml` | CORS in the Core API (FTW-56); ZAP header check (FTW-101) |
 | A06 | Partial | `pnpm install --frozen-lockfile` and Gradle build in `.github/workflows/ci.yml` | Dependency-Check, `pnpm audit` and Trivy steps (FTW-101); images (FTW-47) |
 | A07 | Done (config) | `realm-fleetpulse.json`: `bruteForceProtected`, `failureFactor: 5`, password policy `length(8)` + `passwordHistory(3)`, `accessTokenLifespan: 300`, `revokeRefreshToken: true`, PKCE `S256` | Lockout test in QA; Resource Server in the Core API (FTW-56) |
@@ -70,7 +70,7 @@ What the code on `dev` already shows for each control. **Done** = present in the
 | FTW-101 says `npm audit`; the monorepo uses pnpm only | Use `pnpm audit` in FTW-101 | Bruno |
 | No security scan runs in `ci.yml` yet | Add the FTW-101 scans as a job on the deploy to QA | Bruno |
 | The GPS103 TCP channel (port 5001) is not encrypted (7.1) | Keep the compensating controls: restricted ingress, registered devices, rate limit (FTW-98), field test (FTW-99) | Bruno, Esteban |
-| FTW-50 says `apps/gateway`; the repository uses `backend/api-gateway` | Update the path in FTW-50 | Bruno |
+| FTW-50 says `apps/gateway`; the repository uses `backend/services/api-gateway` | Update the path in FTW-50 | Bruno |
 
 ## 5. How to use it in a PR
 

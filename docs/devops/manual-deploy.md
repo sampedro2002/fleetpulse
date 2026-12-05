@@ -15,7 +15,7 @@ This runbook covers the manual Docker Hub build, QA deployment, PROD promotion (
    ```
    Use your own Docker ID and paste your personal access token at the password prompt. Your Docker ID needs push access to `bnsampedro/fleetpulse`. If you use Docker locally, use `docker login --username YOUR_DOCKER_ID`.
 2. **SSH access** to the QA and PROD EC2 instances (`ssh -i ~/.ssh/<key>.pem ec2-user@<host>`).
-3. **Host environment file** at `~/fleetpulse/.env` on each EC2 instance (created from `.env.example` with real environment values, `chmod 600 ~/fleetpulse/.env`).
+3. **Host environment file** at `~/fleetpulse/infra/.env` on each EC2 instance (created from `infra/.env.example` with real environment values, `chmod 600 ~/fleetpulse/infra/.env`).
 
 ---
 
@@ -34,13 +34,13 @@ test -z "$(git status --porcelain)"
 IMAGE_REPO=docker.io/bnsampedro/fleetpulse
 SHA=$(git rev-parse --short HEAD)
 
-podman build -f apps/fleet/Dockerfile -t "$IMAGE_REPO:fleet-app-qa-$SHA" .
+podman build -f frontend/apps/fleet/Dockerfile -t "$IMAGE_REPO:fleet-app-qa-$SHA" .
 podman push "$IMAGE_REPO:fleet-app-qa-$SHA"
 
-podman build -f backend/core-api/Dockerfile -t "$IMAGE_REPO:core-api-qa-$SHA" .
+podman build -f backend/services/core-api/Dockerfile -t "$IMAGE_REPO:core-api-qa-$SHA" .
 podman push "$IMAGE_REPO:core-api-qa-$SHA"
 
-podman build -f backend/api-gateway/Dockerfile -t "$IMAGE_REPO:api-gateway-qa-$SHA" .
+podman build -f backend/services/api-gateway/Dockerfile -t "$IMAGE_REPO:api-gateway-qa-$SHA" .
 podman push "$IMAGE_REPO:api-gateway-qa-$SHA"
 ```
 
@@ -72,9 +72,9 @@ API_GATEWAY_IMAGE=docker.io/bnsampedro/fleetpulse:api-gateway-qa-<sha>
 For the Sprint 2 vehicle-list demo, pull and start the required services. Compose starts their declared dependencies, including the databases and Keycloak. A full-stack pull also requires published images for services outside this demo.
 
 ```bash
-docker compose --env-file .env -f infra/compose.qa.yaml pull fleet-app core-api api-gateway
-docker compose --env-file .env -f infra/compose.qa.yaml up -d fleet-app core-api api-gateway caddy
-docker compose --env-file .env -f infra/compose.qa.yaml ps fleet-app core-api api-gateway caddy
+docker compose --env-file infra/.env -f infra/compose.qa.yaml pull fleet-app core-api api-gateway
+docker compose --env-file infra/.env -f infra/compose.qa.yaml up -d fleet-app core-api api-gateway caddy
+docker compose --env-file infra/.env -f infra/compose.qa.yaml ps fleet-app core-api api-gateway caddy
 ```
 
 ---
@@ -139,12 +139,12 @@ Run step 4 against the PROD hostname and record the tags and digests.
 
 ## 6. Roll Back
 
-Set the previous known-good image tags in `~/fleetpulse/.env` on the affected host. Set `DEPLOY_ENV` to `qa` on QA or `prod` on PROD, then pull and recreate the affected services:
+Set the previous known-good image tags in `~/fleetpulse/infra/.env` on the affected host. Set `DEPLOY_ENV` to `qa` on QA or `prod` on PROD, then pull and recreate the affected services:
 
 ```bash
 DEPLOY_ENV=qa  # Use prod on the production host.
-docker compose --env-file .env -f "infra/compose.${DEPLOY_ENV}.yaml" pull fleet-app core-api api-gateway
-docker compose --env-file .env -f "infra/compose.${DEPLOY_ENV}.yaml" up -d fleet-app core-api api-gateway
+docker compose --env-file infra/.env -f "infra/compose.${DEPLOY_ENV}.yaml" pull fleet-app core-api api-gateway
+docker compose --env-file infra/.env -f "infra/compose.${DEPLOY_ENV}.yaml" up -d fleet-app core-api api-gateway
 ```
 
 Repeat the validation in step 4 against the affected hostname.
@@ -179,19 +179,19 @@ Add the callback redirect URI once in the Keycloak Admin Console for **QA** and 
 
 Every team member can start the backend infrastructure and frontend locally:
 
-1. **Create `.env`:**
+1. **Create `infra/.env`:**
    ```bash
-   cp .env.example .env
+   cp infra/.env.example infra/.env
    ```
 2. **Start the infrastructure for the vehicle-list flow:**
    ```bash
-   docker compose --env-file .env -f infra/compose.yaml up -d postgres mongodb redis keycloak
+   docker compose --env-file infra/.env -f infra/compose.yaml up -d postgres mongodb redis keycloak
    ```
 3. **Start Core API** on port 8083 using the [local vehicle-list walkthrough](../../README.md#run-the-vehicle-list-locally). In a separate terminal, start the gateway on port 8081 and point it at Core API. These commands use the default local infrastructure ports.
    ```bash
    SERVER_PORT=8081 CORE_API_URI=http://localhost:8083 \
      KEYCLOAK_ISSUER_URI=http://localhost:8080/realms/fleetpulse \
-     ./gradlew :backend:api-gateway:bootRun
+     ./gradlew :backend:services:api-gateway:bootRun
    ```
 4. **Check the callback in an existing local realm.** In the local Keycloak Admin
    Console, open `fleetpulse` → **Clients** → `fleetpulse-web` and add

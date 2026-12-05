@@ -10,7 +10,9 @@ node_modules/
 dist/
 build/
 .astro/
-out/
+/out/
+frontend/**/out/
+contracts/generated/
 
 # Gradle
 .gradle/
@@ -47,3 +49,6 @@ Thumbs.db
 
 # SonarScanner cache
 .sonar/
+
+# Personal Git hooks (not shared: commitlint runs in CI on PRs)
+.husky/

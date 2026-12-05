@@ -160,7 +160,7 @@ No secret value exists in this repository. The instance role may read only
 `arn:aws:ssm:*:*:parameter/fleetpulse/*`; create the actual values by hand in
 Secrets Manager or SSM Parameter Store following that naming convention
 (`fleetpulse/<env>/<name>`). The `.env` files used by Docker Compose stay on
-the host with mode `600`, generated from `.env.example` (see 6.2 section 6.4).
+the host with mode `600`, generated from `infra/.env.example` (see 6.2 section 6.4).
 
 ### 4.5 DynamoDB `command_audit`
 

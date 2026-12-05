@@ -3,13 +3,25 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".astro/**"]
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!**/*.md"],
+      "outputs": ["dist/**", "generated/**"]
     },
     "test": {
-      "dependsOn": ["build"]
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!**/*.md"],
+      "outputs": ["coverage/**"]
     },
     "lint": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!**/*.md"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!**/*.md"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
     }
   }
 }

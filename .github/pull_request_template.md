@@ -3,7 +3,7 @@
 <!-- Describe what this PR changes and why -->
 
 - **Jira Key:** `FTW-xx`
-- **SDD Spec:** [specs/FTW-xx.md](../specs/)
+- **SDD Spec:** [docs/specs/FTW-xx.md](../docs/specs/)
 
 ## Environment Affected
 

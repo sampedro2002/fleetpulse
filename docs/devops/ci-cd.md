@@ -27,7 +27,7 @@ Repo → Settings → Secrets and variables → Actions → **New repository sec
 The matching **public** key must be in `~/.ssh/authorized_keys` on each instance.
 
 > No secret value belongs in the repo: only placeholder names in
-> `.env.example`. Nothing here is ever printed by the workflows.
+> `infra/.env.example`. Nothing here is ever printed by the workflows.
 
 ## 2. Environments to create
 
@@ -66,24 +66,24 @@ Branch model (6.1): every feature branch is cut from `dev`
 <DOCKERHUB_USERNAME>/fleetpulse-<service>:qa          # or :prod
 ```
 
-The service list is discovered at runtime from `backend/*/Dockerfile`, so
+The service list is discovered at runtime from `backend/services/*/Dockerfile`, so
 adding a Dockerfile is enough to publish a new service — no workflow edit.
 
 Dockerfiles live next to each service:
 
 | Service | File | Port (4.2) |
 | --- | --- | --- |
-| `core-api` | `backend/core-api/Dockerfile` | 8081 |
-| `gps-gateway` | `backend/gps-gateway/Dockerfile` | 8080, TCP 5001 |
-| `api-gateway` | `backend/api-gateway/Dockerfile` | 8080 |
-| `assistant` | `backend/assistant/Dockerfile` | 8080 |
+| `core-api` | `backend/services/core-api/Dockerfile` | 8081 |
+| `gps-gateway` | `backend/services/gps-gateway/Dockerfile` | 8080, TCP 5001 |
+| `api-gateway` | `backend/services/api-gateway/Dockerfile` | 8080 |
+| `assistant` | `backend/services/assistant/Dockerfile` | 8080 |
 
 All four are multi-stage (Temurin 21 JDK → Temurin 21 JRE), copy only the
 `*-SNAPSHOT.jar` (so the `-plain.jar` never lands in the image) and run as the
 unprivileged `fleetpulse` user. `.dockerignore` keeps `node_modules`,
 `**/build/` and `.git` out of the build context.
 
-Front-end apps (`apps/*`) are not published by `deploy.yml` yet (`deploy.yml` only discovers `backend/*/Dockerfile`). For the manual build, push, and deploy procedure for `fleet-app` and the backend services, see the [Manual Deployment Runbook](manual-deploy.md).
+Front-end apps (`frontend/apps/*`) are not published by `deploy.yml` yet (`deploy.yml` only discovers `backend/services/*/Dockerfile`). For the manual build, push, and deploy procedure for `fleet-app` and the backend services, see the [Manual Deployment Runbook](manual-deploy.md).
 
 ### 4.1 Tag scheme (CI vs. manual)
 
@@ -111,7 +111,7 @@ untouched until they are published.
 ## 5. Deploy step and server bootstrap
 
 The deploy job assumes the repository is already on the instance at
-`~/fleetpulse` with a configured `.env`. That bootstrap is **manual** and
+`~/fleetpulse` with a configured `infra/.env`. That bootstrap is **manual** and
 must be done once per server (QA and PROD):
 
 ```bash
@@ -120,9 +120,9 @@ git clone <repo-url> ~/fleetpulse
 cd ~/fleetpulse
 
 # 2. Create the environment file with the real secrets
-cp .env.example .env
-chmod 600 .env
-# edit .env: POSTGRES_USER/PASSWORD, KEYCLOAK_ADMIN, etc.
+cp infra/.env.example infra/.env
+chmod 600 infra/.env
+# edit infra/.env: POSTGRES_USER/PASSWORD, KEYCLOAK_ADMIN, etc.
 # generate values with: openssl rand -hex 32
 
 # 3. Make sure the public key of SSH_KEY is in this user's authorized_keys
@@ -140,14 +140,14 @@ set -euo pipefail
 # exports CORE_API_IMAGE / GPS_GATEWAY_IMAGE / API_GATEWAY_IMAGE /
 #   ASSISTANT_IMAGE = <user>/fleetpulse-<svc>:<github.sha>
 git fetch --prune origin && git checkout <branch> && git pull --ff-only
-docker compose --env-file .env -f infra/compose.<env>.yaml pull
-docker compose --env-file .env -f infra/compose.<env>.yaml up -d --remove-orphans
+docker compose --env-file infra/.env -f infra/compose.<env>.yaml pull
+docker compose --env-file infra/.env -f infra/compose.<env>.yaml up -d --remove-orphans
 docker image prune -f
 ```
 
 `infra/compose.qa.yaml` / `infra/compose.prod.yaml` come from the FTW-5
-infrastructure branch. Each instance needs its own `.env` (from
-`.env.example`, real values from Confluence 6.2) — it is never committed.
+infrastructure branch. Each instance needs its own `infra/.env` (from
+`infra/.env.example`, real values from Confluence 6.2) — it is never committed.
 
 ## 6. Validation already run
 
