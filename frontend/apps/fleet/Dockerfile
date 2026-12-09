@@ -7,6 +7,7 @@ WORKDIR /workspace
 RUN corepack enable
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
+COPY contracts ./contracts
 COPY frontend/packages/ui ./frontend/packages/ui
 COPY frontend/apps/fleet ./frontend/apps/fleet
 
