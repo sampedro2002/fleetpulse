@@ -35,6 +35,7 @@ This directory contains the Architecture Decision Records for **FleetPulse**, mi
 | ADR-027 | Microfrontends — React-only independent builds vs Module Federation + Vue 3 | Proposed | [ADR-027-microfrontends-strategy.md](ADR-027-microfrontends-strategy.md) |
 | ADR-028 | gRPC for GPS ingestion — optional vs discarded | Proposed | [ADR-028-grpc-gps-ingestion.md](ADR-028-grpc-gps-ingestion.md) |
 | ADR-029 | Design principles and where they are applied | Proposed | [ADR-029-design-principles.md](ADR-029-design-principles.md) |
+| ADR-030 | Repository layout (frontend, backend, contracts, infra, tests, docs) | Proposed | [ADR-030-repository-layout.md](ADR-030-repository-layout.md) |
 
 ## ADR Template
 

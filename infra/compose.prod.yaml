@@ -2,8 +2,8 @@
 # FleetPulseWeb - Production Environment (branch: main)
 # Image tags match infra/compose.yaml (pinned by FTW-32).
 # Usage:
-#   cp .env.example .env
-#   docker compose --env-file .env -f infra/compose.prod.yaml up -d --build
+#   cp infra/.env.example infra/.env
+#   docker compose --env-file infra/.env -f infra/compose.prod.yaml up -d --build
 #
 # In AWS with managed data services (RDS, Atlas, ElastiCache), remove or
 # disable postgres/mongodb/redis and point SPRING_* variables to managed endpoints.

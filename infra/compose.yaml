@@ -115,7 +115,7 @@ services:
   api-gateway:
     build:
       context: ..
-      dockerfile: backend/api-gateway/Dockerfile
+      dockerfile: backend/services/api-gateway/Dockerfile
     container_name: fleetpulse-api-gateway
     environment:
       SERVER_PORT: 8080

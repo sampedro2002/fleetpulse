@@ -259,8 +259,9 @@ Rules:
 
 - Never commit a key, public or private, to the repository. `authorized_keys` lives on the host only.
 - One key pair per person; no shared keys, so access can be revoked individually (delete that line).
-- The GitHub Actions deploy key is a **separate** key pair: private value in the
-  `SSH_KEY` secret, public line in the same `authorized_keys` (see `docs/devops/ci-cd.md`).
+- There is no CI deploy key: `deploy.yml` only pushes images to Docker Hub and the
+  replicas pull them with `fleetpulse-sync` (FTW-48), so CI never opens an SSH
+  session. SSH is for humans only (see `docs/devops/ci-cd.md`).
 - Removing a member: delete their line, then `ssh-keygen -R <host>` on their machine.
 
 ---
@@ -314,12 +315,12 @@ cd ~/fleetpulse
 git checkout test          # main in PROD
 ```
 
-### 7.3 Create `.env` with new secrets
+### 7.3 Create `infra/.env` with new secrets
 
 ```bash
 cd ~/fleetpulse
-cp .env.example .env
-chmod 600 .env
+cp infra/.env.example infra/.env
+chmod 600 infra/.env
 
 # Generate fresh values (never reuse the local development ones):
 openssl rand -hex 32   # POSTGRES_PASSWORD
@@ -332,7 +333,7 @@ openssl rand -hex 32   # N8N_ENCRYPTION_KEY
 openssl rand -hex 32   # CMS_API_TOKEN
 ```
 
-Edit `.env` and set, at minimum:
+Edit `infra/.env` and set, at minimum:
 
 | Variable | QA | PROD |
 | --- | --- | --- |
@@ -356,19 +357,19 @@ Notes:
   listens on. When the ALB terminates TLS, `SITE_ADDRESS` becomes `:80`.
   The Keycloak realm (`infra/keycloak/realm-fleetpulse.json`) also reads `PUBLIC_HOSTNAME`
   and is imported on the first start in QA and PROD.
-- `.env.example` declares `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD` and
+- `infra/.env.example` declares `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD` and
   `KEYCLOAK_BACKEND_SECRET` twice (the second block wins). Edit **one** place and
   delete the duplicate lines so the value you see is the value Compose uses.
 - Every value that Compose reads with `${VAR:?Define ...}` must be present, or
   `docker compose` stops with an error.
-- `.env` stays on the host with mode `600`. Never commit it, never paste it into
+- `infra/.env` stays on the host with mode `600`. Never commit it, never paste it into
   an issue.
 
 Sanity-check the file before starting anything:
 
 ```bash
-grep -nE '^(POSTGRES_PASSWORD|MONGO_APP_PASSWORD|REDIS_PASSWORD|KEYCLOAK_BACKEND_SECRET|N8N_ENCRYPTION_KEY)=' .env
-docker compose --env-file .env -f infra/compose.qa.yaml config -q   # QA; compose.prod.yaml in PROD
+grep -nE '^(POSTGRES_PASSWORD|MONGO_APP_PASSWORD|REDIS_PASSWORD|KEYCLOAK_BACKEND_SECRET|N8N_ENCRYPTION_KEY)=' infra/.env
+docker compose --env-file infra/.env -f infra/compose.qa.yaml config -q   # QA; compose.prod.yaml in PROD
 ```
 
 ---
@@ -379,16 +380,16 @@ docker compose --env-file .env -f infra/compose.qa.yaml config -q   # QA; compos
 # QA host
 cd ~/fleetpulse
 git fetch --prune origin && git checkout test && git pull --ff-only
-docker compose --env-file .env -f infra/compose.qa.yaml pull
-docker compose --env-file .env -f infra/compose.qa.yaml up -d --remove-orphans
+docker compose --env-file infra/.env -f infra/compose.qa.yaml pull
+docker compose --env-file infra/.env -f infra/compose.qa.yaml up -d --remove-orphans
 ```
 
 ```bash
 # PROD host
 cd ~/fleetpulse
 git fetch --prune origin && git checkout main && git pull --ff-only
-docker compose --env-file .env -f infra/compose.prod.yaml pull
-docker compose --env-file .env -f infra/compose.prod.yaml up -d --remove-orphans
+docker compose --env-file infra/.env -f infra/compose.prod.yaml pull
+docker compose --env-file infra/.env -f infra/compose.prod.yaml up -d --remove-orphans
 ```
 
 - Never `-f infra/compose.yaml` on a server: it is the local file (Keycloak
@@ -397,9 +398,10 @@ docker compose --env-file .env -f infra/compose.prod.yaml up -d --remove-orphans
   yet (the front-end apps and `cms` depend on FTW-47), `pull` fails for it: either
   publish the images first or start only the services that exist, for example
   `docker compose ... up -d postgres mongodb redis keycloak core-api api-gateway gps-gateway caddy`.
-- The CI pipeline runs the same two commands over SSH on every push to `test` /
-  `main` (`.github/workflows/deploy.yml`); this manual path is for the first
-  deploy and for recovery.
+- The CI pipeline does **not** run these commands (FTW-48): `deploy.yml` only
+  publishes the images and each replica's `fleetpulse-sync` timer repeats the
+  `fetch` / `pull` / `up -d` sequence from `test` (QA) or `main` (prod) every 5
+  minutes. This manual path is for debugging and recovery.
 - Check progress with `docker compose -f infra/compose.<env>.yaml ps` and
   `docker compose -f infra/compose.<env>.yaml logs -f caddy api-gateway core-api`.
 
@@ -411,15 +413,19 @@ The root `VERSION` file is the single source of the release version, in
 
 | Push to | Image tags published |
 | --- | --- |
-| `test` (QA) | `:<sha>`, `:qa` |
-| `main` (PROD) | `:<sha>`, `:prod`, `:<MAJOR.MINOR.PATCH>` |
+| `test` (QA) | `<svc>-<sha>`, `<svc>-qa` |
+| `main` (PROD) | `<svc>-<sha>`, `<svc>-prod`, `<svc>-<MAJOR.MINOR.PATCH>` |
+
+`<svc>` is the backend service name (`core-api`, ...) in
+`<user>/fleetpulsebackend`, or `fleet-app` in `<user>/fleetpulsefrontend`. Every
+image with a Dockerfile gets them, so the fleet app follows the same scheme.
 
 Rules:
 
 - Bump `VERSION` in the PR that goes from `test` to `main`: **MAJOR** for a
   breaking change to a public API or the data model, **MINOR** for a new
   backwards-compatible feature, **PATCH** for a fix only.
-- A release tag is immutable. If `<user>/fleetpulse-<svc>:<version>` already
+- A release tag is immutable. If `<user>/<repo>:<svc>-<version>` already
   exists, the PROD deploy fails with "Bump VERSION"; it never overwrites it.
 - After the PROD deploy succeeds, tag the merge commit so the code and the
   images share the version:
@@ -585,5 +591,5 @@ Checklist to close the deployment:
 - `docs/devops/ci-cd.md` — GitHub secrets, environments and the automated deploy.
 - `docs/devops/manual-deploy.md` — image build/promotion, rollback, Keycloak redirect.
 - `docs/devops/6.2-infrastructure.md` — target AWS architecture (ALB/NLB, managed data).
-- `specs/FTW-40.md` — scope, contract and acceptance criteria of this deployment.
+- `docs/specs/FTW-40.md` — scope, contract and acceptance criteria of this deployment.
 - `infra/terraform/modules/{network,compute,data}` — the resources this runbook creates.

@@ -1,14 +1,14 @@
 # Desktop and Android app with Tauri (FTW-89)
 
-`apps/fleet` (login and vehicle list, FTW-46) is packaged with Tauri 2 for Windows and
-Android (ADR-023). Spec: [`specs/FTW-89.md`](../../specs/FTW-89.md).
+`frontend/apps/fleet` (login and vehicle list, FTW-46) is packaged with Tauri 2 for Windows and
+Android (ADR-023). Spec: [`docs/specs/FTW-89.md`](../specs/FTW-89.md).
 
 There are two variants. Both use the Keycloak public client `fleetpulse-app`.
 
 | Variant | App name | Build variables | Desktop | Android |
 | --- | --- | --- | --- | --- |
-| QA | FleetPulse Fleet QA | `apps/fleet/.env.qa.local` | `pnpm desktop:qa` | `pnpm android:qa` |
-| PROD | FleetPulse Fleet | `apps/fleet/.env.prod.local` | `pnpm desktop:prod` | `pnpm android:prod` |
+| QA | FleetPulse Fleet QA | `frontend/apps/fleet/.env.qa.local` | `pnpm desktop:qa` | `pnpm android:qa` |
+| PROD | FleetPulse Fleet | `frontend/apps/fleet/.env.prod.local` | `pnpm desktop:prod` | `pnpm android:prod` |
 
 Both variants share the application id `com.fleetpulse.fleet`: install one at a time.
 
@@ -38,17 +38,17 @@ Full list: https://v2.tauri.app/start/prerequisites/
 
 ## 1.1 Rust lock file (`Cargo.lock`)
 
-`apps/fleet/src-tauri/Cargo.lock` is **not** committed in FTW-89 (it is in
+`frontend/apps/fleet/src-tauri/Cargo.lock` is **not** committed in FTW-89 (it is in
 `src-tauri/.gitignore`) to keep the PR small. `cargo` makes it on the first build.
 `Cargo.toml` pins `tauri = "=2.13.0"` and `tauri-build = "=2.8.0"`; the inner crates can get
 newer compatible versions. The exact versions of the FTW-89 test are listed in
-[`apps/fleet/README.md`](../../apps/fleet/README.md) (section 4). `Cargo.lock` will be
+[`frontend/apps/fleet/README.md`](../../frontend/apps/fleet/README.md) (section 4). `Cargo.lock` will be
 committed again with the pipeline of FTW-91.
 
 ## 2. Build variables
 
 ```powershell
-cd apps/fleet
+cd frontend/apps/fleet
 Copy-Item .env.qa.example .env.qa.local
 Copy-Item .env.prod.example .env.prod.local
 ```
@@ -60,34 +60,34 @@ Replace `fleetpulse.example.com` with the real domain. The `*.local` files are i
 ```powershell
 pnpm install
 pnpm --filter @fleetpulse/ui build
-cd apps/fleet
+cd frontend/apps/fleet
 pnpm desktop:dev      # window with hot reload against QA (http://localhost:1420)
 pnpm desktop:qa       # installer of QA
 pnpm desktop:prod     # installer of PROD
 ```
 
-The installers are in `apps/fleet/src-tauri/target/release/bundle/msi/` and `.../nsis/`.
+The installers are in `frontend/apps/fleet/src-tauri/target/release/bundle/msi/` and `.../nsis/`.
 The first build compiles about 400 Rust crates and takes several minutes.
 
 ## 4. Android
 
-The Android project `apps/fleet/src-tauri/gen/android/` is **not** committed (it is in
+The Android project `frontend/apps/fleet/src-tauri/gen/android/` is **not** committed (it is in
 `src-tauri/.gitignore`). Each developer generates it once, for their own Android SDK:
 
 ```powershell
-cd apps/fleet
+cd frontend/apps/fleet
 pnpm tauri android init
 ```
 
 ```powershell
-cd apps/fleet
+cd frontend/apps/fleet
 pnpm android:qa           # APK of QA
 pnpm android:prod         # APK of PROD
 ```
 
 For this sprint the scripts make a **debug** APK: it installs on any phone or emulator
 without a signing key (`adb install -r <file>.apk`, or copy it to the phone). It is in
-`apps/fleet/src-tauri/gen/android/app/build/outputs/apk/universal/debug/`.
+`frontend/apps/fleet/src-tauri/gen/android/app/build/outputs/apk/universal/debug/`.
 A signed release APK (section 5) comes with the pipeline of FTW-91.
 
 ## 5. Signing the APK
@@ -98,7 +98,7 @@ The keystore and its passwords never go into the repository.
 keytool -genkey -v -keystore $env:USERPROFILE\fleetpulse-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
 ```
 
-Create `apps/fleet/src-tauri/gen/android/keystore.properties` (ignored by Git) with
+Create `frontend/apps/fleet/src-tauri/gen/android/keystore.properties` (ignored by Git) with
 `password`, `keyAlias` and `storeFile`, and read it in `app/build.gradle.kts` as in
 https://v2.tauri.app/distribute/sign/android/. The CI pipeline (FTW-91) will read the same
 values from GitHub secrets.

@@ -1,10 +1,5 @@
-# Copy to terraform.tfvars (git-ignored) and fill in real values.
-# Never commit terraform.tfvars.
+# Copy to terraform.tfvars (git-ignored). Only state_bucket is required.
+state_bucket = "fleetpulse-terraform-state-REPLACE_WITH_ACCOUNT_ID"
 
-admin_cidr = "203.0.113.10/32" # replace with your office/home IP or CIDR
-
-# Optional overrides:
-# aws_region       = "us-east-1"
-# instance_type    = "m6i.large"
-# root_volume_size = 100
-# gps_cidr_blocks  = ["200.100.50.0/24"]
+# Fewer replicas while developing; 3 for the HA demo.
+# replicas = 1

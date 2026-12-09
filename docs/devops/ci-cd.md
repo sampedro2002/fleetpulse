@@ -9,7 +9,7 @@ Workflows (all actions pinned to a full commit SHA):
 | File | Trigger | What it does |
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | every PR and every push to `dev`, `test`, `main` | `pnpm install --frozen-lockfile` + `pnpm turbo run lint test build` (front-end) in parallel with `./gradlew build` (back-end) |
-| `.github/workflows/deploy.yml` | push to `test` (QA) and push to `main` (production) | discover services with a `Dockerfile` → build/push images to Docker Hub → SSH deploy with `docker compose pull && up -d` |
+| `.github/workflows/deploy.yml` | push to `test` (QA) and push to `main` (production) | discover every `Dockerfile` (backend services and front-end apps) → build/push images to Docker Hub. Publishing the moving tags **is** the deploy: the replicas' `fleetpulse-sync` timer pulls the branch and the images (no SSH) |
 
 ## 1. Secrets to create
 
@@ -19,15 +19,13 @@ Repo → Settings → Secrets and variables → Actions → **New repository sec
 | --- | --- | --- |
 | `DOCKERHUB_USERNAME` | Docker Hub user/namespace | `deploy.yml` (image tags + login) |
 | `DOCKERHUB_TOKEN` | Docker Hub **access token** (not the password) | `deploy.yml` (login) |
-| `QA_HOST` | Public IP or DNS of the QA EC2 | `deploy.yml` |
-| `PROD_HOST` | Public IP or DNS of the production EC2 | `deploy.yml` |
-| `SSH_KEY` | Private key of the deploy user, one line, `-----BEGIN/END OPENSSH PRIVATE KEY-----` included | `deploy.yml` |
-| `SSH_USER` | *(optional)* SSH user; defaults to `ec2-user` when absent (Amazon Linux 2023, provisioned by FTW-48) | `deploy.yml` |
 
-The matching **public** key must be in `~/.ssh/authorized_keys` on each instance.
+There is no host or SSH secret any more (FTW-48): CI only pushes images, and the
+replicas pull them by themselves. The pipeline never opens an SSH session; see
+the [AWS deploy runbook](aws-deploy-runbook.md) for access and troubleshooting.
 
 > No secret value belongs in the repo: only placeholder names in
-> `.env.example`. Nothing here is ever printed by the workflows.
+> `infra/.env.example`. Nothing here is ever printed by the workflows.
 
 ## 2. Environments to create
 
@@ -36,8 +34,8 @@ Repo → Settings → Environments. `deploy.yml` references them with
 
 | Environment | Protection rules | Secrets (per environment) |
 | --- | --- | --- |
-| `qa` | none initially; add *Required reviewers* later if the team wants a manual gate | `QA_HOST`, `SSH_KEY`, `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (repo-level secrets are inherited, per-environment ones win) |
-| `prod` | **Required reviewers** → add Bruno. This is the manual approval for production | `PROD_HOST`, `SSH_KEY` |
+| `qa` | none initially; add *Required reviewers* later if the team wants a manual gate | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (repo-level secrets are inherited, per-environment ones win) |
+| `prod` | **Required reviewers** → add Bruno. This is the manual approval for production | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
 
 Because `environment:` is set, the `prod` job waits for approval before
 building and deploying. That is the production gate described in 6.1.
@@ -59,95 +57,96 @@ Branch model (6.1): every feature branch is cut from `dev`
 
 ## 4. Docker images
 
-`deploy.yml` builds one image per backend service **that has a Dockerfile**:
+`deploy.yml` builds one image per **Dockerfile found in the repo**:
+
+- `backend/services/*/Dockerfile` → `<DOCKERHUB_USERNAME>/fleetpulsebackend`
+- `frontend/apps/*/Dockerfile` → `<DOCKERHUB_USERNAME>/fleetpulsefrontend`
 
 ```
-<DOCKERHUB_USERNAME>/fleetpulse-<service>:<full commit sha>
-<DOCKERHUB_USERNAME>/fleetpulse-<service>:qa          # or :prod
+<DOCKERHUB_USERNAME>/fleetpulsebackend:<service>-<full commit sha>
+<DOCKERHUB_USERNAME>/fleetpulsebackend:<service>-qa          # or -prod
+<DOCKERHUB_USERNAME>/fleetpulsefrontend:fleet-app-<full commit sha>
+<DOCKERHUB_USERNAME>/fleetpulsefrontend:fleet-app-qa        # or -prod
 ```
 
-The service list is discovered at runtime from `backend/*/Dockerfile`, so
-adding a Dockerfile is enough to publish a new service — no workflow edit.
+The list is discovered at runtime, so adding a Dockerfile is enough to publish a
+new image — no workflow edit. The tag prefix is the directory name for backend
+services (`core-api`, `gps-gateway`, ...) and `<dir>-app` for front-end apps, so
+`frontend/apps/fleet` is published as `fleet-app`, the tag `FLEET_APP_IMAGE`
+uses in `infra/terraform/envs/*/variables.tf`.
 
-Dockerfiles live next to each service:
+Backend Dockerfiles live next to each service:
 
 | Service | File | Port (4.2) |
 | --- | --- | --- |
-| `core-api` | `backend/core-api/Dockerfile` | 8081 |
-| `gps-gateway` | `backend/gps-gateway/Dockerfile` | 8080, TCP 5001 |
-| `api-gateway` | `backend/api-gateway/Dockerfile` | 8080 |
-| `assistant` | `backend/assistant/Dockerfile` | 8080 |
+| `core-api` | `backend/services/core-api/Dockerfile` | 8081 |
+| `gps-gateway` | `backend/services/gps-gateway/Dockerfile` | 8080, TCP 5001 |
+| `api-gateway` | `backend/services/api-gateway/Dockerfile` | 8080 |
+| `assistant` | `backend/services/assistant/Dockerfile` | 8080 |
 
 All four are multi-stage (Temurin 21 JDK → Temurin 21 JRE), copy only the
 `*-SNAPSHOT.jar` (so the `-plain.jar` never lands in the image) and run as the
 unprivileged `fleetpulse` user. `.dockerignore` keeps `node_modules`,
 `**/build/` and `.git` out of the build context.
 
-Front-end apps (`apps/*`) are not published by `deploy.yml` yet (`deploy.yml` only discovers `backend/*/Dockerfile`). For the manual build, push, and deploy procedure for `fleet-app` and the backend services, see the [Manual Deployment Runbook](manual-deploy.md).
+Front-end apps are published too: `frontend/apps/*/Dockerfile` goes to
+`<DOCKERHUB_USERNAME>/fleetpulsefrontend` with the `<dir>-app` prefix, so
+`frontend/apps/fleet` produces `fleet-app-qa` / `fleet-app-prod`. The image is
+configured at runtime through the `PUBLIC_*` environment variables of the
+compose service, so the same image runs in both environments.
 
 ### 4.1 Tag scheme (CI vs. manual)
 
-- **CI (`deploy.yml`):** tags images with `<full-commit-sha>` and the floating environment tag `qa` or `prod`.
+- **CI (`deploy.yml`):** tags images with `<svc>-<full-commit-sha>` and the floating environment tag `<svc>-qa` (test) or `<svc>-prod` (main). On main it also publishes `<svc>-<MAJOR.MINOR.PATCH>` and refuses to overwrite it (bump `VERSION` first).
 - **Manual runbook (`manual-deploy.md`):** tags images with `qa-<short-sha>` and promotes the exact same digest to `prod-<short-sha>` via `docker buildx imagetools create`.
 
 ### 4.2 How the images reach `compose.qa/prod.yaml`
 
-The compose files from the FTW-5 branch interpolate four image variables
-before their `fleetpulse-<svc>:<env>` defaults:
+The compose files interpolate the image variables before their
+`fleetpulse-<svc>:<env>` defaults:
 
-| Compose variable | Default in compose file | Value exported by `deploy.yml` |
+| Compose variable | Default in compose file | Terraform `images` default (FTW-48) |
 | --- | --- | --- |
-| `CORE_API_IMAGE` | `fleetpulse-core-api:qa` / `:prod` | `$DOCKERHUB_USERNAME/fleetpulse-core-api:<github.sha>` |
-| `GPS_GATEWAY_IMAGE` | `fleetpulse-gps-gateway:qa` / `:prod` | `$DOCKERHUB_USERNAME/fleetpulse-gps-gateway:<github.sha>` |
-| `API_GATEWAY_IMAGE` | `fleetpulse-api-gateway:qa` / `:prod` | `$DOCKERHUB_USERNAME/fleetpulse-api-gateway:<github.sha>` |
-| `ASSISTANT_IMAGE` | `fleetpulse-assistant:qa` / `:prod` | `$DOCKERHUB_USERNAME/fleetpulse-assistant:<github.sha>` |
+| `CORE_API_IMAGE` | `fleetpulse-core-api:qa` / `:prod` | `bnsampedro/fleetpulsebackend:core-api-qa` / `-prod` |
+| `GPS_GATEWAY_IMAGE` | `fleetpulse-gps-gateway:qa` / `:prod` | `bnsampedro/fleetpulsebackend:gps-gateway-qa` / `-prod` |
+| `API_GATEWAY_IMAGE` | `fleetpulse-api-gateway:qa` / `:prod` | `bnsampedro/fleetpulsebackend:api-gateway-qa` / `-prod` |
+| `ASSISTANT_IMAGE` | `fleetpulse-assistant:qa` / `:prod` | `bnsampedro/fleetpulsebackend:assistant-qa` / `-prod` |
+| `FLEET_APP_IMAGE` | `fleetpulse-fleet-app:qa` / `:prod` | `bnsampedro/fleetpulsefrontend:fleet-app-qa` / `-prod` |
 
-The remote script exports those four variables (shell environment beats
-`.env` in Compose interpolation), so every deploy pulls **the exact sha the
-run just pushed**, never a floating `:qa` / `:prod` tag. The other services
-(CMS, landing, fleet, customer) have no Dockerfile yet; their defaults stay
-untouched until they are published.
+The replicas read those variables from the `.env` that `fleetpulse-sync`
+rebuilds from SSM on every tick, so they follow the **moving tags** `-qa` /
+`-prod` and pick up whatever `deploy.yml` published last. Pin an exact
+`<svc>-<sha>` in SSM only for a rollback. `cms`, `landing` and `customer-page`
+have no Dockerfile yet; their defaults stay untouched until they are published.
 
-## 5. Deploy step and server bootstrap
+## 5. Deploy step (no SSH)
 
-The deploy job assumes the repository is already on the instance at
-`~/fleetpulse` with a configured `.env`. That bootstrap is **manual** and
-must be done once per server (QA and PROD):
-
-```bash
-# 1. Clone as the deploy user (ec2-user on Amazon Linux 2023 / FTW-48)
-git clone <repo-url> ~/fleetpulse
-cd ~/fleetpulse
-
-# 2. Create the environment file with the real secrets
-cp .env.example .env
-chmod 600 .env
-# edit .env: POSTGRES_USER/PASSWORD, KEYCLOAK_ADMIN, etc.
-# generate values with: openssl rand -hex 32
-
-# 3. Make sure the public key of SSH_KEY is in this user's authorized_keys
-```
-
-What the remote script then does (and where it **fails on purpose**, exit 1
-with a clear message, instead of guessing):
+`deploy.yml` has no deploy job: pushing the images is the deploy. Each replica
+bootstrapped by Terraform (FTW-48,
+`infra/terraform/modules/environment/user_data.sh.tftpl`) clones the repository
+to `/opt/fleetpulse/repo` and enables the `fleetpulse-sync` systemd timer, which
+every 5 minutes:
 
 ```bash
-set -euo pipefail
-# fails if ~/fleetpulse does not exist (bootstrap missing)
-# fails if infra/compose.<env>.yaml does not exist (FTW-5 branch not merged;
-#   it never falls back to infra/compose.yaml, which holds local dev settings:
-#   Keycloak start-dev and default passwords must not reach QA/PROD)
-# exports CORE_API_IMAGE / GPS_GATEWAY_IMAGE / API_GATEWAY_IMAGE /
-#   ASSISTANT_IMAGE = <user>/fleetpulse-<svc>:<github.sha>
-git fetch --prune origin && git checkout <branch> && git pull --ff-only
-docker compose --env-file .env -f infra/compose.<env>.yaml pull
-docker compose --env-file .env -f infra/compose.<env>.yaml up -d --remove-orphans
-docker image prune -f
+# 1. Fast-forward the clone to the environment branch (test for QA, main for prod)
+git fetch --depth 1 origin "$FP_BRANCH" && git reset --hard FETCH_HEAD
+
+# 2. Rebuild /opt/fleetpulse/.env from SSM (/fleetpulse/<env>/env/*)
+aws ssm get-parameters-by-path --path "/fleetpulse/$FP_ENV/env/" --with-decryption ...
+
+# 3. Pull the moving tags just published and recreate what changed
+#    (REPO=/opt/fleetpulse/repo)
+docker compose --env-file /opt/fleetpulse/.env \
+  -f "$REPO/infra/compose.$FP_ENV.yaml" -f "$REPO/infra/compose.aws.yaml" pull
+docker compose ... up -d --remove-orphans
 ```
 
-`infra/compose.qa.yaml` / `infra/compose.prod.yaml` come from the FTW-5
-infrastructure branch. Each instance needs its own `.env` (from
-`.env.example`, real values from Confluence 6.2) — it is never committed.
+So a merge into `test` / `main` reaches the servers within five minutes of the
+images landing on Docker Hub. Application secrets live in SSM
+(`/fleetpulse/<env>/...`), never in the repo; the only secret CI holds is the
+Docker Hub token it pushes images with. If the stack does not update, check
+`journalctl -u fleetpulse-sync` and `/var/log/fleetpulse-bootstrap.log` on the
+instance (see the [AWS deploy runbook](aws-deploy-runbook.md)).
 
 ## 6. Validation already run
 
@@ -155,7 +154,7 @@ infrastructure branch. Each instance needs its own `.env` (from
 pnpm install --frozen-lockfile              -> exit 0 (328 packages, lockfile up to date)
 pnpm turbo run lint test build              -> 12/12 tasks successful, 3.4s
 ./gradlew build                             -> BUILD SUCCESSFUL, 28 tasks
-actionlint ci.yml deploy.yml                -> 0 errors in 2 files (v1.7.7, re-run after review fixes)
+actionlint ci.yml deploy.yml                -> 0 errors in 2 files
 npx @action-validator/cli ci.yml            -> exit 0
 npx @action-validator/cli deploy.yml        -> exit 0
 docker compose -f infra/compose.yaml config -q -> exit 0

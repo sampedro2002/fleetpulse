@@ -2,8 +2,8 @@
 # FleetPulseWeb - QA Environment (branch: test)
 # Image tags match infra/compose.yaml (pinned by FTW-32).
 # Usage:
-#   cp .env.example .env
-#   docker compose --env-file .env -f infra/compose.qa.yaml up -d --build
+#   cp infra/.env.example infra/.env
+#   docker compose --env-file infra/.env -f infra/compose.qa.yaml up -d --build
 #
 # Only `caddy` publishes 80/443 and `gps-gateway` publishes 5001/TCP.
 # Short QA retention is controlled via RETENTION_DAYS_OVERRIDE in gps-gateway

@@ -29,29 +29,30 @@ and WebView2. See Confluence *4.9 Frontend architecture* and *11.3 Frontend spik
 
 | Path | Description |
 | --- | --- |
-| `backend/core-api` | Core domain API (Java 21, Spring Boot 4.1.3) |
-| `backend/gps-gateway` | GPS telemetry ingestion gateway (Java 21, Spring Boot 4.1.3) |
-| `backend/api-gateway` | Edge API gateway (Java 21, Spring Boot 4.1.3) |
-| `backend/assistant` | AI assistant service (Java 21, Spring Boot 4.1.3) |
-| `apps/fleet` | Fleet app for the account admin, vehicle owner and driver (React 18, Vite, TypeScript; Tauri for desktop and Android later) |
-| `apps/customer` | Customer tracking page (React 18, Vite, TypeScript) |
-| `apps/landing` | Public landing site (Astro) |
-| `apps/wasm` | Rust-to-WebAssembly route math module (placeholder) |
-| `packages/ui` | Shared UI component library (`@fleetpulse/ui`) |
-| `packages/contracts` | Shared API contracts (`openapi.yaml` OpenAPI 3.1 placeholder) |
-| `automation/n8n` | n8n workflow automation definitions |
+| `backend/services/core-api` | Core domain API (Java 21, Spring Boot 4.1.3) |
+| `backend/services/gps-gateway` | GPS telemetry ingestion gateway (Java 21, Spring Boot 4.1.3) |
+| `backend/services/api-gateway` | Edge API gateway (Java 21, Spring Boot 4.1.3) |
+| `backend/services/assistant` | AI assistant service (Java 21, Spring Boot 4.1.3) |
+| `frontend/apps/fleet` | Fleet app for the account admin, vehicle owner and driver (React 18, Vite, TypeScript; Tauri for desktop and Android later) |
+| `frontend/apps/customer` | Customer tracking page (React 18, Vite, TypeScript) |
+| `frontend/apps/landing` | Public landing site (Astro) |
+| `frontend/apps/wasm` | Rust-to-WebAssembly route math module (placeholder) |
+| `frontend/packages/ui` | Shared UI component library (`@fleetpulse/ui`) |
+| `contracts/openapi` | Shared REST API contracts (`openapi.yaml`, `components.yaml`, `paths/`) |
+| `infra/automation/n8n` | n8n workflow automation definitions |
 | `infra` | Local Docker Compose stack (PostgreSQL 16 + pgvector, MongoDB, Redis, Keycloak 26) |
 | `tests/e2e` | End-to-end test suite (Playwright) |
 | `tests/load` | Load and performance tests (k6) |
 | `tests/postman` | Shared Postman collection and environments ([README](tests/postman/README.md)) |
-| `docs` | Architecture decisions (`adr/`), DevOps notes, sprint notes and the [Definition of Done](docs/definition-of-done.md) |
-| `specs` | SDD feature specifications (`FTW-xx.md`) |
-| `spikes` | Short learning exercises (for example `spikes/ftw-25`, FTW-25), outside the pnpm workspaces. Install each one with `pnpm install --ignore-workspace` inside its folder |
+| `docs` | Architecture decisions (`adr/`), SDD feature specifications (`specs/`), archived spikes (`spikes/`), DevOps notes, sprint notes and the [Definition of Done](docs/definition-of-done.md) |
 
 Root files: `package.json`, `pnpm-workspace.yaml` and `turbo.json` (JavaScript workspaces and
 Turborepo), `settings.gradle.kts`, `build.gradle.kts` and `gradlew` / `gradlew.bat` (backend
-build), `.env.example` (environment variables), `.node-version` (Node.js version) and
-`.github/` (PR template and code owners).
+build), `.node-version` (Node.js version), `.dockerignore`
+(keeps Docker build contexts minimal so backend Dockerfiles only send Gradle and `backend/`), and
+`.github/` (PR template and code owners). Per-image overrides like
+`frontend/apps/fleet/Dockerfile.dockerignore` restrict frontend image contexts to only the
+required workspace files.
 
 ## Run locally
 
@@ -60,11 +61,11 @@ build), `.env.example` (environment variables), `.node-version` (Node.js version
    git clone https://github.com/sampedro2002/fleetpulse.git
    cd fleetpulse
    ```
-2. Copy the example environment file (it only has local placeholders; never commit `.env`):
+2. Copy the example environment file (it only has local placeholders; never commit `infra/.env`):
    ```bash
-   cp .env.example .env
+   cp infra/.env.example infra/.env
    ```
-   On Windows PowerShell: `Copy-Item .env.example .env`
+   On Windows PowerShell: `Copy-Item infra/.env.example infra/.env`
 3. Start the local infrastructure:
    ```bash
    docker compose -f infra/compose.yaml up -d
@@ -110,7 +111,7 @@ local data).
 This walkthrough checks Core API directly with a Keycloak token and `curl`.
 
 1. From the repository root, start PostgreSQL, MongoDB, Redis and Keycloak.
-   Use the defaults in `.env.example` for this walkthrough.
+   Use the defaults in `infra/.env.example` for this walkthrough.
 
    ```bash
    docker compose -f infra/compose.yaml up -d postgres mongodb redis keycloak
@@ -130,7 +131,7 @@ This walkthrough checks Core API directly with a Keycloak token and `curl`.
    export SPRING_MONGODB_URI=mongodb://fleetpulse:fleetpulse_dev_password@localhost:27017/fleetpulse
    export SPRING_DATA_REDIS_HOST=localhost
    export KEYCLOAK_ISSUER_URI=http://localhost:8080/realms/fleetpulse
-   ./gradlew :backend:core-api:bootRun
+   ./gradlew :backend:services:core-api:bootRun
    ```
 
    Run `curl -fsS http://localhost:8083/actuator/health` from another terminal.
@@ -199,12 +200,17 @@ These rules come from Confluence *6.1 Delivery pipeline* (FTW-9) and the
    `feat(api): FTW-16 add vehicles contract` (key at the start of the subject).
    Allowed types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `perf`,
    `style`, `revert`.
-   A **commit-msg hook** (Husky + commitlint) rejects any message without `FTW-<n>`; it is
-   installed by `pnpm install` (the `prepare` script). To check a message by hand:
+   The **Commitlint** CI check rejects any pull request with a commit message without `FTW-<n>`.
+   No Git hook is installed; if you previously had Husky enabled locally, run once:
+   ```bash
+   git config --unset core.hooksPath
+   rm -rf .husky
+   ```
+   To check a message locally before pushing:
    ```bash
    pnpm exec commitlint --edit .git/COMMIT_EDITMSG
    ```
-   GitHub merge commits (`Merge pull request ...`) are ignored by the hook and by CI.
+   GitHub merge commits (`Merge pull request ...`) are ignored by CI.
 3. **Jira key:** write it in capitals with a hyphen (`FTW-31`, not `ftw-31` or `FTW31`) in the
    branch, the commits and the PR title. Only then do they appear in the Jira task.
 4. **Pull requests:** open the PR to `dev`, fill the PR template and ask for a review. A PR is merged

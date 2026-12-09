@@ -1,33 +1,31 @@
-# Deploy - FTW-42
+# Deploy - FTW-42 / FTW-48
 #
 # push to `test` -> QA, push to `main` -> production (Confluence 6.1).
 # Each environment is a GitHub Environment (`qa`, `prod`) so Bruno can add
 # required reviewers to `prod` and scope the secrets per environment.
 #
-# Three jobs:
-#   1. discover       - lists the backend services that ship a Dockerfile.
-#   2. build-images   - builds and pushes one image per discovered service,
-#                       tagged with the commit sha and with the environment.
-#                       On main it also gets the immutable SemVer tag from
-#                       the root VERSION file (FTW-40), e.g. :0.1.0.
-#   3. deploy         - SSH into the EC2 for that environment and runs
-#                       `docker compose -f infra/compose.<env>.yaml pull && up -d`.
+# Two jobs:
+#   1. discover     - lists every image that ships a Dockerfile: backend
+#                     services (`backend/services/*/Dockerfile`, published to
+#                     <user>/fleetpulsebackend) and front-end apps
+#                     (`frontend/apps/*/Dockerfile`, published to
+#                     <user>/fleetpulsefrontend).
+#   2. build-images - builds and pushes one image per discovered Dockerfile,
+#                     tagged with the commit sha and with the environment.
+#                     On main it also gets the immutable SemVer tag from the
+#                     root VERSION file (FTW-40), e.g. :core-api-0.1.0.
 #
-# The deploy step is deliberately strict (fail-fast, exit 1 with a clear
-# message) instead of falling back to infra/compose.yaml, which holds local
-# development settings (Keycloak start-dev, default passwords) and must never
-# reach QA or production. The four backend images are exported as
-# CORE_API_IMAGE / GPS_GATEWAY_IMAGE / API_GATEWAY_IMAGE / ASSISTANT_IMAGE
-# pointing at the exact <user>/fleetpulse:<svc>-<github.sha> that was just
-# pushed, so `compose.<env>.yaml` (FTW-5) pulls what this run built.
-# The web services (cms, landing, fleet-app, customer-page) are behind the
-# "web" profile and are skipped until COMPOSE_PROFILES=web is set in the
-# server .env (FTW-123).
+# Publishing the images **is** the deploy. There is no SSH job and CI holds no
+# AWS credentials (FTW-48): the replica instances are not reachable over SSH and
+# run the `fleetpulse-sync` systemd timer every 5 minutes. That timer pulls the
+# branch of its environment (`test` for QA, `main` for prod) and the moving tags
+# `<svc>-qa` / `<svc>-prod`, then runs `docker compose pull && up -d`
+# (infra/terraform/modules/environment/user_data.sh.tftpl). A merge into `test`
+# or `main` therefore reaches the servers within five minutes of the images
+# landing on Docker Hub.
 #
 # The matrix is discovered at runtime: adding a Dockerfile is enough to get the
-# service published, no workflow edit needed.
-#
-# All actions are pinned to a full commit SHA.
+# image published, no workflow edit needed.
 
 name: Deploy
 
@@ -36,20 +34,21 @@ on:
     branches: [test, main]
     paths-ignore:
       - 'docs/**'
-      - 'specs/**'
       - '**.md'
 
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
+# actions: write stays: it is what the `cache-to: type=gha` backend of
+# docker/build-push-action uses to store the layer cache.
 permissions:
   contents: read
   actions: write
 
 jobs:
   discover:
-    name: Discover services with a Dockerfile
+    name: Discover Dockerfiles to publish
     runs-on: ubuntu-latest
     outputs:
       services: ${{ steps.list.outputs.services }}
@@ -70,26 +69,38 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Release version: $version"
 
-      - name: List backend services that have a Dockerfile
+      # Pure shell so there is no jq dependency: build the JSON array by hand.
+      # Each entry maps a Dockerfile to the Docker Hub repository that receives
+      # its image and to the tag prefix (the service name).
+      - name: List Dockerfiles
         id: list
-        # Pure shell so there is no jq dependency: build the JSON array by hand.
         run: |
-          services=""
-          for dockerfile in backend/*/Dockerfile; do
+          entries=""
+          add_entry() {
+            entry="{\"name\":\"$1\",\"dockerfile\":\"$2\",\"repo\":\"$3\"}"
+            entries="${entries:+$entries,}$entry"
+          }
+          for dockerfile in backend/services/*/Dockerfile; do
             [ -f "$dockerfile" ] || continue
-            name=$(basename "$(dirname "$dockerfile")")
-            services="${services:+$services,}\"${name}\""
+            add_entry "$(basename "$(dirname "$dockerfile")")" "$dockerfile" fleetpulsebackend
           done
-          if [ -z "$services" ]; then
-            echo "::error::No backend/*/Dockerfile found; nothing to publish."
+          for dockerfile in frontend/apps/*/Dockerfile; do
+            [ -f "$dockerfile" ] || continue
+            # Front-end apps publish as <dir>-app: frontend/apps/fleet becomes
+            # fleet-app-qa / fleet-app-prod, the tags FLEET_APP_IMAGE in
+            # infra/terraform/envs/*/variables.tf expects.
+            add_entry "$(basename "$(dirname "$dockerfile")")-app" "$dockerfile" fleetpulsefrontend
+          done
+          if [ -z "$entries" ]; then
+            echo "::error::No backend/services/*/Dockerfile or frontend/apps/*/Dockerfile found; nothing to publish."
             exit 1
           fi
-          services="[${services}]"
+          services="[${entries}]"
           echo "services=$services" >> "$GITHUB_OUTPUT"
-          echo "Discovered services: $services"
+          echo "Discovered images: $services"
 
   build-images:
-    name: Build & push ${{ matrix.service }}
+    name: Build & push ${{ matrix.service.name }}
     needs: discover
     runs-on: ubuntu-latest
     environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
@@ -100,6 +111,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
+        with:
+          fetch-depth: 0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.11.1
@@ -110,103 +123,69 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # A release tag is immutable: a push to main must bump VERSION before it
-      # can publish fleetpulse:<svc>-<MAJOR.MINOR.PATCH> again. QA builds do
-      # not get the version tag, so they never overwrite a release image.
-      - name: Refuse to overwrite an existing release tag
-        if: github.ref == 'refs/heads/main'
+      # Skip rebuilding services whose source/Dockerfile did not change when their
+      # environment tag already exists, so unchanged containers keep the same
+      # digest and `docker compose up -d` on the replicas does not restart them.
+      - name: Check if service changed
+        id: diff
         env:
-          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/fleetpulse:${{ matrix.service }}-${{ needs.discover.outputs.version }}
+          ENV_TAG: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.service.repo }}:${{ matrix.service.name }}-${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
+          DOCKERFILE: ${{ matrix.service.dockerfile }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          if ! docker buildx imagetools inspect "$ENV_TAG" > /dev/null 2>&1; then
+            echo "Target tag $ENV_TAG does not exist yet; building."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "Previous commit unavailable; building."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          svc_dir=$(dirname "$DOCKERFILE")
+          case "$svc_dir" in
+            frontend/*) watch_paths=("frontend" "contracts" ".github/workflows/deploy.yml") ;;
+            *)          watch_paths=("$svc_dir" "contracts" ".github/workflows/deploy.yml") ;;
+          esac
+          if git diff --quiet "$BEFORE" "$SHA" -- "${watch_paths[@]}"; then
+            echo "No changes in ${watch_paths[*]}; skipping build so running container stays untouched."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changes detected in ${watch_paths[*]}; building."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A release tag is immutable: a push to main must bump VERSION before it
+      # can publish <repo>:<svc>-<MAJOR.MINOR.PATCH> again. QA builds do not get
+      # the version tag, so they never overwrite a release image.
+      - name: Refuse to overwrite an existing release tag
+        if: steps.diff.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.service.repo }}:${{ matrix.service.name }}-${{ needs.discover.outputs.version }}
         run: |
           if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
             echo "::error file=VERSION::$IMAGE already exists. Bump VERSION (Semantic Versioning) before merging to main."
             exit 1
           fi
 
+      # The build context is the repository root for every image (the front-end
+      # apps need the pnpm workspace: see frontend/apps/fleet/Dockerfile).
       - name: Build and push
+        if: steps.diff.outputs.changed == 'true'
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.18.0
         with:
           context: .
-          file: backend/${{ matrix.service }}/Dockerfile
+          file: ${{ matrix.service.dockerfile }}
           push: true
           labels: |
             org.opencontainers.image.version=${{ needs.discover.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/fleetpulse:${{ matrix.service }}-${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/fleetpulse:${{ matrix.service }}-${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
-            ${{ github.ref == 'refs/heads/main' && format('{0}/fleetpulse:{1}-{2}', secrets.DOCKERHUB_USERNAME, matrix.service, needs.discover.outputs.version) || '' }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.service.repo }}:${{ matrix.service.name }}-v${{ github.run_number }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.service.repo }}:${{ matrix.service.name }}-${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.service.repo }}:${{ matrix.service.name }}-${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
+            ${{ github.ref == 'refs/heads/main' && format('{0}/{1}:{2}-{3}', secrets.DOCKERHUB_USERNAME, matrix.service.repo, matrix.service.name, needs.discover.outputs.version) || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-  deploy:
-    name: Deploy to ${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
-    needs: build-images
-    runs-on: ubuntu-latest
-    environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
-
-      # The remote path, branch and sha are inlined by the runner, because the
-      # SSH action only forwards the variables listed in `envs:`.
-      # Default user is ec2-user: FTW-48 provisions Amazon Linux 2023.
-      - name: Deploy over SSH
-        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-        with:
-          host: ${{ github.ref == 'refs/heads/main' && secrets.PROD_HOST || secrets.QA_HOST }}
-          username: ${{ secrets.SSH_USER || 'ec2-user' }}
-          key: ${{ secrets.SSH_KEY }}
-          envs: DOCKERHUB_USERNAME
-          script: |
-            set -euo pipefail
-
-            if [ -z "${DOCKERHUB_USERNAME:-}" ]; then
-              echo "ERROR: DOCKERHUB_USERNAME is empty (repository secret missing)."
-              exit 1
-            fi
-
-            if [ ! -d "$HOME/fleetpulse" ]; then
-              echo "ERROR: $HOME/fleetpulse does not exist on this host."
-              echo "Bootstrap the server first (docs/devops/ci-cd.md, section 5):"
-              echo "  git clone <repo-url> $HOME/fleetpulse"
-              echo "  cp $HOME/fleetpulse/.env.example $HOME/fleetpulse/.env  # fill in the secrets"
-              exit 1
-            fi
-            cd "$HOME/fleetpulse"
-
-            git fetch --prune origin
-            git checkout ${{ github.ref_name }}
-            git pull --ff-only origin ${{ github.ref_name }}
-
-            # Hard fail if the environment compose file is missing: falling
-            # back to infra/compose.yaml would ship local dev settings
-            # (Keycloak start-dev, default passwords) to QA/PROD.
-            COMPOSE_FILE="infra/compose.${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}.yaml"
-            if [ ! -f "$COMPOSE_FILE" ]; then
-              echo "ERROR: $COMPOSE_FILE not found in $HOME/fleetpulse."
-              echo "It comes from the FTW-5 infrastructure branch; infra/compose.yaml is for local development only."
-              exit 1
-            fi
-
-            # Pin the four backend images to the sha this run pushed.
-            # compose.qa/prod.yaml interpolate CORE_API_IMAGE, GPS_GATEWAY_IMAGE,
-            # API_GATEWAY_IMAGE and ASSISTANT_IMAGE before their
-            # fleetpulse-<svc>:<env> defaults, so export wins over .env.
-            export CORE_API_IMAGE="$DOCKERHUB_USERNAME/fleetpulse:core-api-${{ github.sha }}"
-            export GPS_GATEWAY_IMAGE="$DOCKERHUB_USERNAME/fleetpulse:gps-gateway-${{ github.sha }}"
-            export API_GATEWAY_IMAGE="$DOCKERHUB_USERNAME/fleetpulse:api-gateway-${{ github.sha }}"
-            export ASSISTANT_IMAGE="$DOCKERHUB_USERNAME/fleetpulse:assistant-${{ github.sha }}"
-
-            if [ -f .env ]; then
-              ENV_FILE="--env-file .env"
-            else
-              echo "WARNING: $HOME/fleetpulse/.env not found; relying on compose defaults (likely to fail on required variables)."
-              ENV_FILE=""
-            fi
-
-            docker compose $ENV_FILE -f "$COMPOSE_FILE" pull
-            docker compose $ENV_FILE -f "$COMPOSE_FILE" up -d --remove-orphans
-            docker image prune -f

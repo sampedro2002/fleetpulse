@@ -1,8 +1,8 @@
 # CI - FTW-42
 #
 # Runs on every PR (dev / test / main) and on every push to dev.
-# Two jobs so the front-end monorepo and the Gradle build can run in parallel;
-# both must be green before a PR can be approved.
+# Path filters skip unrelated jobs while keeping required checks green,
+# and Turborepo runs only --affected packages on pull requests.
 #
 # All actions are pinned to a full commit SHA. Dependabot keeps them fresh;
 # never replace a SHA with a floating tag.
@@ -23,12 +23,54 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Check changed paths
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            FILES=$(git diff --name-only "${{ github.event.before }}...${{ github.sha }}")
+          else
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if echo "$FILES" | grep -qE '^(frontend/|contracts/|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|turbo\.json|eslint\.config\.|\.github/workflows/ci\.yml)'; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if echo "$FILES" | grep -qE '^(backend/|contracts/|build-logic/|gradle/|settings\.gradle\.kts|build\.gradle\.kts|gradlew|VERSION|\.github/workflows/ci\.yml)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
   frontend:
     name: Frontend (pnpm / turbo)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.0.0
+        with:
+          fetch-depth: 0
 
       # pnpm must be installed before setup-node so it can hash the lockfile.
       - name: Set up pnpm
@@ -52,11 +94,20 @@ jobs:
           restore-keys: |
             turbo-${{ runner.os }}-
 
-      - name: Lint, test and build
-        run: pnpm turbo run lint test build
+      - name: Lint, typecheck, test and build
+        env:
+          TURBO_SCM_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            pnpm turbo run lint typecheck test build --affected
+          else
+            pnpm turbo run lint typecheck test build
+          fi
 
   backend:
     name: Backend (Gradle)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -75,7 +126,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 

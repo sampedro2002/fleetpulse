@@ -1,19 +1,35 @@
-output "vpc_id" {
-  description = "PROD VPC."
-  value       = module.network.vpc_id
+output "public_url" {
+  value = "https://${module.environment.public_hostname}"
 }
 
-output "instance_public_ip" {
-  description = "Elastic IP of the PROD host."
-  value       = module.compute.public_ip
+output "asg_name" {
+  value = module.environment.asg_name
 }
 
-output "backup_bucket" {
-  description = "S3 bucket holding PROD backups."
-  value       = module.data.backup_bucket_name
+output "rds_address" {
+  value = module.environment.rds_address
+}
+
+output "redis_address" {
+  value = module.environment.redis_address
+}
+
+output "vector_sync_queue_url" {
+  value = module.environment.vector_sync_queue_url
 }
 
 output "command_audit_table" {
-  description = "DynamoDB command_audit table (PROD)."
-  value       = module.data.command_audit_table_name
+  value = module.environment.command_audit_table
+}
+
+output "ssm_env_path" {
+  value = module.environment.ssm_env_path
+}
+
+output "manual_parameters" {
+  value = module.environment.manual_parameters
+}
+
+output "mongo_private_ip" {
+  value = module.environment.mongo_private_ip
 }
