@@ -13,6 +13,7 @@ WORKDIR /workspace
 # settings.gradle.kts declares every service as a project.
 COPY gradlew gradlew.bat settings.gradle.kts build.gradle.kts VERSION ./
 COPY gradle ./gradle
+COPY build-logic ./build-logic
 COPY backend ./backend
 
 RUN chmod +x gradlew \

@@ -1,4 +1,4 @@
-# Keep the build context small: only what Gradle needs to produce the jars.
+# Keep the build context small: exclude docs, infra, tests and build outputs.
 .git
 .husky
 **/build/
@@ -7,8 +7,6 @@ node_modules
 .env
 .env.*
 docs
-frontend
-contracts
 infra
 tests
 .turbo
