@@ -1,10 +1,12 @@
 # Per-Dockerfile ignore for frontend/apps/fleet/Dockerfile (overrides root .dockerignore).
-# Keeps only root workspace files, frontend/packages/, and frontend/apps/fleet/.
+# Keeps only root workspace files, contracts/, frontend/packages/, and frontend/apps/fleet/.
 *
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !turbo.json
+!contracts
+!contracts/**
 !frontend
 frontend/*
 !frontend/packages
