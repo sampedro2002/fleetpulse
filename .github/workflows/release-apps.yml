@@ -334,9 +334,13 @@ jobs:
 
       - name: Initialize and build Android APK
         working-directory: frontend/apps/fleet
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          export NDK_HOME="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)}}"
+          if [ -z "$NDK_HOME" ] || [ ! -d "$NDK_HOME" ]; then
+            echo "::error::Android NDK not found under $ANDROID_HOME/ndk."
+            exit 1
+          fi
+          echo "Using NDK_HOME=$NDK_HOME"
           pnpm tauri android init --ci
           pnpm tauri android build --apk --ci --target aarch64 armv7 x86_64
 

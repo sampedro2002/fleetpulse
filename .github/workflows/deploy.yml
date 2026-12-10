@@ -109,6 +109,8 @@ jobs:
     environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'qa' }}
     strategy:
       fail-fast: false
+      # Seven builds at once hit the Maven Central rate limit (HTTP 429) on 10 Dec 2026 (FTW-126).
+      max-parallel: 3
       matrix:
         service: ${{ fromJSON(needs.discover.outputs.services) }}
     steps:
