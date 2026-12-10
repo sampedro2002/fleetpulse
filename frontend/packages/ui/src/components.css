@@ -28,22 +28,26 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
   font-family: var(--font-body);
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1rem;
+  white-space: nowrap;
 }
 
 .fp-badge--online {
-  color: var(--color-status-success);
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
 }
 
-.fp-badge--offline,
-.fp-badge--no-data {
-  color: var(--color-text-muted);
-}
-
+/* --color-map-sos instead of --color-status-danger: 5.7:1 on the pink background (WCAG AA). */
 .fp-badge--alert {
-  color: var(--color-status-danger);
+  background: var(--color-status-danger-bg);
+  color: var(--color-map-sos);
 }
 
 .fp-card {

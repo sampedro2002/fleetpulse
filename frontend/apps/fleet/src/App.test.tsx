@@ -14,6 +14,8 @@ const session: Session = {
 let current = session;
 
 vi.mock("./auth/useSession", () => ({ useSession: () => current }));
+// jsdom cannot draw Leaflet: the map is tested in LiveMapView.test.tsx.
+vi.mock("./features/map/LiveMapView", () => ({ LiveMapView: () => null }));
 vi.mock("./features/map/useLivePositions", () => ({ useLivePositions: () => false }));
 vi.mock("./features/vehicles/useVehicleList", () => ({
   useVehicleList: () => ({ state: "empty", rows: [], retry: vi.fn() }),
@@ -36,12 +38,21 @@ describe("App", () => {
     expect(session.signIn).toHaveBeenCalledOnce();
   });
 
-  it("shows the user, the vehicles and logs out", () => {
+  it("shows the user, the live map screen and logs out", () => {
     current = { ...session, status: "signedIn", userName: "Ana", accessToken: "t" };
     render(<App />);
     expect(screen.getByText("Ana")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("No vehicles yet.");
     fireEvent.click(screen.getByRole("button", { name: "Logout" }));
     expect(session.signOut).toHaveBeenCalledOnce();
+  });
+
+  it("moves between the Live map and Vehicles screens", () => {
+    current = { ...session, status: "signedIn", userName: "Ana", accessToken: "t" };
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Live map");
+    fireEvent.click(screen.getByRole("button", { name: "Vehicles" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Vehicles");
+    expect(screen.getByRole("button", { name: "Vehicles" }).getAttribute("aria-current")).toBe("page");
   });
 });

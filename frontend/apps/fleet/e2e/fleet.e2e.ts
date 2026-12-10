@@ -70,6 +70,7 @@ test("login with Keycloak shows the user", async ({ page }) => {
 });
 
 test("vehicle list shows the vehicles of the API", async ({ page }) => {
+  await page.getByRole("button", { name: "Vehicles" }).click();
   const row = page.getByRole("row", { name: /PBA-1234/ });
   await expect(row).toContainText("Toyota Hilux");
   await expect(row).toContainText("Online");
@@ -82,6 +83,6 @@ test("live map shows the vehicle and moves with STOMP updates", async ({ page })
   // Retry: the list reload done on connect can land after the first update.
   await expect(async () => {
     sendPosition();
-    await expect(page.getByRole("row", { name: /PBA-1234/ })).toContainText("72 km/h", { timeout: 500 });
+    await expect(page.getByRole("listitem").filter({ hasText: "PBA-1234" })).toContainText("72 km/h", { timeout: 500 });
   }).toPass();
 });

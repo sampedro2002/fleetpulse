@@ -44,6 +44,7 @@ development) means that logs, metrics and Sentry errors are defined with each fe
 | [`FTW-130.md`](FTW-130.md) | OsmAnd / Traccar Client positions received in gps-gateway |
 | [`FTW-131.md`](FTW-131.md) | SonarCloud quality gate on pull requests to dev, with frontend coverage |
 | [`FTW-132.md`](FTW-132.md) | Promote dev to QA: the automatic path through fleetpulse-alb and the replica |
+| [`FTW-135.md`](FTW-135.md) | Fleet app shell, Live map and Vehicles screens from the Figma operator app |
 
 ## How to use it
 

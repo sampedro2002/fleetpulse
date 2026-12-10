@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "react-oidc-context";
 import { ErrorBoundary } from "@sentry/react";
 import "@fleetpulse/ui/styles.css";
+import "./app.css";
 import { App } from "./App";
 import { oidcConfig } from "./auth/oidcConfig";
 import { loadConfig } from "./config/runtimeConfig";
