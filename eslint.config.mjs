@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/.astro/**", "**/src-tauri/**", "**/*.astro"],
+    ignores: ["**/dist/**", "**/coverage/**", "**/node_modules/**", "**/.astro/**", "**/src-tauri/**", "**/*.astro"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

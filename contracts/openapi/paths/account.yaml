@@ -49,7 +49,7 @@ users:
       content: { application/json: { schema: { $ref: '../components.yaml#/schemas/UserInput' } } }
     responses:
       '201':
-        description: Created
+        description: Created, with the temporary password
         content: { application/json: { schema: { $ref: '../components.yaml#/schemas/User' } } }
       '400': { $ref: '../components.yaml#/responses/BadRequest' }
       '403': { $ref: '../components.yaml#/responses/Forbidden' }
@@ -83,6 +83,7 @@ user:
       '400': { $ref: '../components.yaml#/responses/BadRequest' }
       '403': { $ref: '../components.yaml#/responses/Forbidden' }
       '404': { $ref: '../components.yaml#/responses/NotFound' }
+      '409': { $ref: '../components.yaml#/responses/Conflict' }
   delete:
     tags: [Account]
     operationId: deleteUser
@@ -92,15 +93,19 @@ user:
       '204': { $ref: '../components.yaml#/responses/NoContent' }
       '403': { $ref: '../components.yaml#/responses/Forbidden' }
       '404': { $ref: '../components.yaml#/responses/NotFound' }
+      '409': { $ref: '../components.yaml#/responses/Conflict' }
 
 resetPassword:
   parameters: [{ $ref: '../components.yaml#/parameters/UserId' }]
   post:
     tags: [Account]
     operationId: resetUserPassword
-    summary: Send a Keycloak password reset email
+    summary: Set a new temporary password and return it once
+    description: There is no SMTP server, so the account admin gives the password to the user.
     x-roles: [ACCOUNT_ADMIN]
     responses:
-      '204': { $ref: '../components.yaml#/responses/NoContent' }
+      '200':
+        description: New temporary password
+        content: { application/json: { schema: { $ref: '../components.yaml#/schemas/TemporaryPassword' } } }
       '403': { $ref: '../components.yaml#/responses/Forbidden' }
       '404': { $ref: '../components.yaml#/responses/NotFound' }

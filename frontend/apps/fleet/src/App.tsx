@@ -1,12 +1,20 @@
 import { Button } from "@fleetpulse/ui";
 import { LoginView } from "./auth/LoginView";
 import { useSession } from "./auth/useSession";
+import { LiveMapView } from "./features/map/LiveMapView";
+import { useLivePositions } from "./features/map/useLivePositions";
 import { useVehicleList } from "./features/vehicles/useVehicleList";
 import { VehicleListView } from "./features/vehicles/VehicleListView";
 
 function VehiclesPage({ accessToken, onSignIn }: { accessToken: string; onSignIn: () => void }) {
   const vehicles = useVehicleList(accessToken);
-  return <VehicleListView state={vehicles.state} rows={vehicles.rows} onRetry={vehicles.retry} onSignIn={onSignIn} />;
+  const connected = useLivePositions(accessToken, vehicles.rows.map((row) => row.id));
+  return (
+    <>
+      {vehicles.state === "ready" && <LiveMapView rows={vehicles.rows} connected={connected} />}
+      <VehicleListView state={vehicles.state} rows={vehicles.rows} onRetry={vehicles.retry} onSignIn={onSignIn} />
+    </>
+  );
 }
 
 export function App() {

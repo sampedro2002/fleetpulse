@@ -24,12 +24,19 @@ public class SecurityHeadersWebFilter implements WebFilter {
     public static final String X_CONTENT_TYPE = "X-Content-Type-Options";
     public static final String X_FRAME = "X-Frame-Options";
     public static final String REFERRER = "Referrer-Policy";
+    public static final String PERMISSIONS = "Permissions-Policy";
 
     static final String CSP_VALUE = "default-src 'self'; base-uri 'self'; object-src 'none'; "
         + "frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https:; "
         + "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' wss: https:";
 
     public static final String HSTS_VALUE = "max-age=31536000; includeSubDomains";
+
+    /**
+     * The API does not use any of these browser capabilities (FTW-101, OWASP A05):
+     * an empty allow-list denies them. The web and Tauri apps serve their own screens.
+     */
+    public static final String PERMISSIONS_VALUE = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
@@ -39,6 +46,7 @@ public class SecurityHeadersWebFilter implements WebFilter {
         setIfAbsent(headers, X_CONTENT_TYPE, "nosniff");
         setIfAbsent(headers, X_FRAME, "DENY");
         setIfAbsent(headers, REFERRER, "strict-origin-when-cross-origin");
+        setIfAbsent(headers, PERMISSIONS, PERMISSIONS_VALUE);
         headers.remove(HttpHeaders.SERVER);
         return chain.filter(exchange);
     }

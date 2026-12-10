@@ -3,7 +3,7 @@
 This runbook covers the manual Docker Hub build, QA deployment, PROD promotion (re-tag without rebuild), rollback, Keycloak redirect setup, and local full-stack run (FTW-47).
 
 > For automated CI/CD workflows, see [CI/CD](ci-cd.md).
-> Manual Sprint 2 releases use `docker.io/bnsampedro/fleetpulse` with `<service>-qa-<sha>` and `<service>-prod-<sha>` tags. The optional CI workflow has its own tagging scheme.
+> Manual and CI releases use the same images and tags ([FTW-125](../specs/FTW-125.md)): `docker.io/bnsampedro/fleetpulsebackend` and `docker.io/bnsampedro/fleetpulsefrontend`, tagged `<service>-<sha>` and `<service>-qa` in QA, `<service>-<VERSION>` and `<service>-prod` in PROD. A merge to `test` already publishes the QA tags through `deploy.yml`; build by hand only when that run failed.
 
 ---
 
@@ -13,7 +13,7 @@ This runbook covers the manual Docker Hub build, QA deployment, PROD promotion (
    ```bash
    podman login docker.io
    ```
-   Use your own Docker ID and paste your personal access token at the password prompt. Your Docker ID needs push access to `bnsampedro/fleetpulse`. If you use Docker locally, use `docker login --username YOUR_DOCKER_ID`.
+   Use your own Docker ID and paste your personal access token at the password prompt. Your Docker ID needs push access to `bnsampedro/fleetpulsebackend` and `bnsampedro/fleetpulsefrontend`. If you use Docker locally, use `docker login --username YOUR_DOCKER_ID`.
 2. **SSH access** to the QA and PROD EC2 instances (`ssh -i ~/.ssh/<key>.pem ec2-user@<host>`).
 3. **Host environment file** at `~/fleetpulse/infra/.env` on each EC2 instance (created from `infra/.env.example` with real environment values, `chmod 600 ~/fleetpulse/infra/.env`).
 
@@ -31,17 +31,16 @@ test "$(git branch --show-current)" = test
 test "$(git rev-parse HEAD)" = "$(git rev-parse origin/test)"
 test -z "$(git status --porcelain)"
 
-IMAGE_REPO=docker.io/bnsampedro/fleetpulse
-SHA=$(git rev-parse --short HEAD)
+SHA=$(git rev-parse HEAD)
 
-podman build -f frontend/apps/fleet/Dockerfile -t "$IMAGE_REPO:fleet-app-qa-$SHA" .
-podman push "$IMAGE_REPO:fleet-app-qa-$SHA"
-
-podman build -f backend/services/core-api/Dockerfile -t "$IMAGE_REPO:core-api-qa-$SHA" .
-podman push "$IMAGE_REPO:core-api-qa-$SHA"
-
-podman build -f backend/services/api-gateway/Dockerfile -t "$IMAGE_REPO:api-gateway-qa-$SHA" .
-podman push "$IMAGE_REPO:api-gateway-qa-$SHA"
+publish() {  # publish <repository> <service> <Dockerfile>
+  podman build -f "$3" -t "docker.io/bnsampedro/$1:$2-$SHA" -t "docker.io/bnsampedro/$1:$2-qa" .
+  podman push "docker.io/bnsampedro/$1:$2-$SHA"
+  podman push "docker.io/bnsampedro/$1:$2-qa"
+}
+publish fleetpulsefrontend fleet-app frontend/apps/fleet/Dockerfile
+publish fleetpulsebackend core-api backend/services/core-api/Dockerfile
+publish fleetpulsebackend api-gateway backend/services/api-gateway/Dockerfile
 ```
 
 Run the block in a Bash script or subshell so a failed check stops the release.
@@ -53,29 +52,15 @@ and their digests before connecting to EC2.
 
 ## 3. Deploy to QA
 
-SSH into the QA host, pull the latest compose/Caddy config, update the image tags in `~/fleetpulse/.env`, and restart the stack:
+QA updates itself ([FTW-132](../specs/FTW-132.md)). Cloudflare sends `qa.fleetpulse.systems` to
+`fleetpulse-alb`, which forwards it to the EC2 `fleetpulse-qa-replica`. A merge to `test` runs
+`deploy.yml`, which publishes the `<service>-qa` images; every 5 minutes the replica's
+`fleetpulse-sync` timer pulls `test` and those images and runs `docker compose up -d`. The image
+names and other settings come from SSM (`/fleetpulse/qa/env/`), not from a file on the server.
 
-```bash
-ssh -i ~/.ssh/<key>.pem ec2-user@<QA_HOST>
-cd ~/fleetpulse
-git fetch --prune origin && git pull --ff-only
-```
-
-Update `~/fleetpulse/.env` with the QA image tags built in step 2:
-
-```dotenv
-FLEET_APP_IMAGE=docker.io/bnsampedro/fleetpulse:fleet-app-qa-<sha>
-CORE_API_IMAGE=docker.io/bnsampedro/fleetpulse:core-api-qa-<sha>
-API_GATEWAY_IMAGE=docker.io/bnsampedro/fleetpulse:api-gateway-qa-<sha>
-```
-
-For the Sprint 2 vehicle-list demo, pull and start the required services. Compose starts their declared dependencies, including the databases and Keycloak. A full-stack pull also requires published images for services outside this demo.
-
-```bash
-docker compose --env-file infra/.env -f infra/compose.qa.yaml pull fleet-app core-api api-gateway
-docker compose --env-file infra/.env -f infra/compose.qa.yaml up -d fleet-app core-api api-gateway caddy
-docker compose --env-file infra/.env -f infra/compose.qa.yaml ps fleet-app core-api api-gateway caddy
-```
+To deploy: merge the `dev` → `test` pull request, wait for the Deploy run to succeed, and check
+that the target group `fleetpulse-qa-app` stays healthy. Then run step 4. If the Deploy run
+failed, publish the images by hand (step 2); the replica picks them up on its next sync.
 
 ---
 
@@ -110,28 +95,20 @@ Replace `<host>` with the QA (or PROD) hostname:
 
 ## 5. Promote QA to PROD (Re-tag, No Rebuild)
 
-Once QA validation passes, use Skopeo with the same registry credentials to copy each
-image's manifest to its PROD tag while preserving its digest. Set `QA_SHA` to the
-short commit SHA recorded during QA.
+A merge to `main` does this through `deploy.yml`. By hand, once QA validation passes,
+re-tag each QA image without rebuilding, so PROD gets the same digest. Bump `VERSION`
+first: a release tag is never overwritten.
 
 ```bash
-IMAGE_REPO=docker.io/bnsampedro/fleetpulse
-: "${QA_SHA:?Export QA_SHA with the short commit SHA validated in QA}"
-
-for service in fleet-app core-api api-gateway; do
-  qa_image="$IMAGE_REPO:$service-qa-$QA_SHA"
-  prod_image="$IMAGE_REPO:$service-prod-$QA_SHA"
-  skopeo copy --all --preserve-digests "docker://$qa_image" "docker://$prod_image" || break
-  qa_digest=$(skopeo inspect --format '{{.Digest}}' "docker://$qa_image") || break
-  prod_digest=$(skopeo inspect --format '{{.Digest}}' "docker://$prod_image") || break
-  test "$qa_digest" = "$prod_digest" || break
-  printf '%s: %s\n' "$service" "$prod_digest"
+VERSION=$(cat VERSION)
+for image in fleetpulsefrontend:fleet-app fleetpulsebackend:core-api fleetpulsebackend:api-gateway; do
+  docker buildx imagetools create -t "docker.io/bnsampedro/$image-prod" \
+    -t "docker.io/bnsampedro/$image-$VERSION" "docker.io/bnsampedro/$image-qa"
 done
 ```
 
-Confirm that all three digests were printed before deploying. Connect to the PROD
-host, use the reviewed Compose configuration for the release, and update its
-`.env` using the three image references from step 3 with `-prod-` in each tag.
+Connect to the PROD host, use the reviewed Compose configuration for the release, and
+update its `.env` with the `<service>-<VERSION>` tags.
 Run the equivalent pull, up and ps commands with `infra/compose.prod.yaml`.
 Run step 4 against the PROD hostname and record the tags and digests.
 
@@ -139,12 +116,11 @@ Run step 4 against the PROD hostname and record the tags and digests.
 
 ## 6. Roll Back
 
-Set the previous known-good image tags in `~/fleetpulse/infra/.env` on the affected host. Set `DEPLOY_ENV` to `qa` on QA or `prod` on PROD, then pull and recreate the affected services:
+In QA, revert the merge on `test`, or set the previous `<service>-<sha>` tag in SSM; the replica applies it on its next sync. In PROD, set the previous `<service>-<VERSION>` tags in `~/fleetpulse/infra/.env`, then pull and recreate the affected services:
 
 ```bash
-DEPLOY_ENV=qa  # Use prod on the production host.
-docker compose --env-file infra/.env -f "infra/compose.${DEPLOY_ENV}.yaml" pull fleet-app core-api api-gateway
-docker compose --env-file infra/.env -f "infra/compose.${DEPLOY_ENV}.yaml" up -d fleet-app core-api api-gateway
+docker compose --env-file infra/.env -f infra/compose.prod.yaml pull fleet-app core-api api-gateway
+docker compose --env-file infra/.env -f infra/compose.prod.yaml up -d fleet-app core-api api-gateway
 ```
 
 Repeat the validation in step 4 against the affected hostname.
@@ -155,7 +131,7 @@ Record every QA and PROD deployment here so rollbacks have a verified target tag
 
 | Date (UTC) | Environment | Service(s) | Tag and digest | Operator | Notes |
 | --- | --- | --- | --- | --- | --- |
-| _YYYY-MM-DD_ | QA / PROD | `fleet-app`, `core-api`, `api-gateway` | `<service>-<env>-<sha>` / digest | _name_ | _initial deploy / rollback_ |
+| _YYYY-MM-DD_ | QA / PROD | `fleet-app`, `core-api`, `api-gateway` | `<service>-<sha>` or `<service>-<VERSION>` / digest | _name_ | _initial deploy / rollback_ |
 
 ---
 

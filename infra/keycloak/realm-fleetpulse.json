@@ -55,14 +55,20 @@
       "protocol": "openid-connect",
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*##https://${env.PUBLIC_HOSTNAME:localhost}/*"
+        "post.logout.redirect.uris": "http://localhost:5173/*##https://qa.fleetpulse.systems/*##https://fleetpulse.systems/*##https://${env.PUBLIC_HOSTNAME:localhost}/*"
       },
       "redirectUris": [
         "http://localhost:5173/app/callback",
+        "https://qa.fleetpulse.systems/app/callback",
+        "https://qa.fleetpulse.systems/app/*",
+        "https://fleetpulse.systems/app/callback",
+        "https://fleetpulse.systems/app/*",
         "https://${env.PUBLIC_HOSTNAME:localhost}/app/callback"
       ],
       "webOrigins": [
         "http://localhost:5173",
+        "https://qa.fleetpulse.systems",
+        "https://fleetpulse.systems",
         "https://${env.PUBLIC_HOSTNAME:localhost}"
       ],
       "protocolMappers": [
@@ -118,6 +124,8 @@
         "http://tauri.localhost/callback",
         "http://localhost:1420/callback",
         "fleetpulse://auth/callback",
+        "https://qa.fleetpulse.systems/callback",
+        "https://fleetpulse.systems/callback",
         "https://${env.PUBLIC_HOSTNAME:localhost}/callback"
       ],
       "webOrigins": [
@@ -180,5 +188,31 @@
         }
       ]
     }
-  ]
+  ],
+  "users": [
+    {
+      "username": "service-account-fleetpulse-backend",
+      "enabled": true,
+      "serviceAccountClientId": "fleetpulse-backend",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "view-realm"
+        ]
+      }
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "fleetpulse-backend",
+        "roles": [
+          "manage-users",
+          "view-users",
+          "view-realm"
+        ]
+      }
+    ]
+  }
 }

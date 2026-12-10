@@ -52,6 +52,7 @@ import static org.mockito.Mockito.when;
         "fleetpulse.ratelimit.window-seconds=3600",
         "fleetpulse.ratelimit.routes.track=1",
         "fleetpulse.ratelimit.routes.track-root=1",
+        "fleetpulse.ratelimit.routes.osmand=1",
         // Without Redis the health indicator would report DOWN (503); the rate
         // limit already runs on the in-memory store in tests, so the gateway
         // health check runs with Redis disabled.
@@ -66,6 +67,10 @@ class ApiGatewayApplicationTests {
     private static final AtomicReference<String> forwardedRequestId = new AtomicReference<>();
 
     private static HttpServer stub;
+
+    /** Stub of gps-gateway (FTW-130): OsmAnd positions must reach it, not core-api. */
+    private static final String BODY_GPS = "{\"source\":\"stub-gps-gateway\"}";
+    private static HttpServer gpsStub;
 
     @DynamicPropertySource
     static void coreApiUri(DynamicPropertyRegistry registry) throws IOException {
@@ -87,9 +92,26 @@ class ApiGatewayApplicationTests {
                     out.write(body);
                 }
             });
+            // FTW-60: WebSocket handshake path of core-api.
+            stub.createContext("/ws", exchange -> {
+                exchange.sendResponseHeaders(200, -1);
+                exchange.close();
+            });
             stub.start();
         }
         registry.add("CORE_API_URI", () -> "http://127.0.0.1:" + stub.getAddress().getPort());
+        if (gpsStub == null) {
+            gpsStub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            gpsStub.createContext("/api/osmand", exchange -> {
+                byte[] body = BODY_GPS.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    out.write(body);
+                }
+            });
+            gpsStub.start();
+        }
+        registry.add("GPS_GATEWAY_UPSTREAM", () -> "http://127.0.0.1:" + gpsStub.getAddress().getPort());
     }
 
     /** Sustituye al decoder de Keycloak: no hay IdP en las pruebas. */
@@ -184,11 +206,37 @@ class ApiGatewayApplicationTests {
     }
 
     @Test
+    void osmandPositionsGoToGpsGatewayWithoutToken() {
+        client.post().uri("/api/osmand?id=356938035643809&lat=-0.22&lon=-78.49&timestamp=1765368000")
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody(String.class).isEqualTo(BODY_GPS);
+    }
+
+    @Test
+    void osmandRateLimitIsPerImeiNotPerIp() {
+        String position = "/api/osmand?lat=0&lon=0&timestamp=1765368000&id=";
+        client.post().uri(position + "111111111111111").exchange().expectStatus().isOk();
+        // Same client IP, other device: its own bucket.
+        client.post().uri(position + "222222222222222").exchange().expectStatus().isOk();
+        client.post().uri(position + "111111111111111").exchange()
+            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @Test
     void publicTrackDoesNotRequireToken() {
         client.get().uri("/api/public/track/sin-cuenta")
             .exchange()
             .expectStatus().isOk()
             .expectBody(String.class).isEqualTo(BODY_OK);
+    }
+
+    @Test
+    void webSocketHandshakeDoesNotRequireToken() {
+        // FTW-60: core-api checks the token on the STOMP CONNECT, not on the handshake.
+        client.get().uri("/ws")
+            .exchange()
+            .expectStatus().isOk();
     }
 
     // ------------------------------------------------------- X-Request-Id
@@ -250,7 +298,26 @@ class ApiGatewayApplicationTests {
             .expectHeader().valueEquals(SecurityHeadersWebFilter.X_CONTENT_TYPE, "nosniff")
             .expectHeader().valueEquals(SecurityHeadersWebFilter.X_FRAME, "DENY")
             .expectHeader().exists(SecurityHeadersWebFilter.CSP)
-            .expectHeader().valueEquals(SecurityHeadersWebFilter.HSTS, SecurityHeadersWebFilter.HSTS_VALUE);
+            .expectHeader().valueEquals(SecurityHeadersWebFilter.HSTS, SecurityHeadersWebFilter.HSTS_VALUE)
+            .expectHeader().valueEquals(
+                SecurityHeadersWebFilter.REFERRER, "strict-origin-when-cross-origin")
+            .expectHeader().valueEquals(
+                SecurityHeadersWebFilter.PERMISSIONS, SecurityHeadersWebFilter.PERMISSIONS_VALUE);
+    }
+
+    /** Also the responses that never reach the backend (FTW-101). */
+    @Test
+    void securityHeadersArePresentOnUnauthorizedResponses() {
+        client.get().uri("/api/vehicles")
+            .exchange()
+            .expectStatus().isEqualTo(HttpStatus.UNAUTHORIZED)
+            .expectHeader().valueEquals(SecurityHeadersWebFilter.X_CONTENT_TYPE, "nosniff")
+            .expectHeader().valueEquals(SecurityHeadersWebFilter.X_FRAME, "DENY")
+            .expectHeader().exists(SecurityHeadersWebFilter.CSP)
+            .expectHeader().valueEquals(SecurityHeadersWebFilter.HSTS, SecurityHeadersWebFilter.HSTS_VALUE)
+            .expectHeader().exists(SecurityHeadersWebFilter.REFERRER)
+            .expectHeader().valueEquals(
+                SecurityHeadersWebFilter.PERMISSIONS, SecurityHeadersWebFilter.PERMISSIONS_VALUE);
     }
 
     // ----------------------------------------------------------- configs

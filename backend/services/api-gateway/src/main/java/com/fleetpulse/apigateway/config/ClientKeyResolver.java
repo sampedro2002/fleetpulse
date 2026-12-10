@@ -13,7 +13,7 @@ import reactor.core.publisher.Mono;
  *
  * <p>Precedencia:
  * <ol>
- *   <li>IMEI en {@code X-IMEI} o en el query param {@code imei} (ingesta OsmAnd);
+ *   <li>IMEI in {@code X-IMEI}, the query param {@code imei}, or {@code id} on {@code /api/osmand} (OsmAnd ingestion);
  *       es la clave por dispositivo que pide 5.3 para {@code /api/osmand}.</li>
  *   <li>Usuario autenticado (sub del JWT).</li>
  *   <li>IP del cliente, tomando la primera de {@code X-Forwarded-For} cuando
@@ -37,6 +37,11 @@ public class ClientKeyResolver implements KeyResolver {
         String imei = request.getHeaders().getFirst(HEADER_IMEI);
         if (imei == null || imei.isBlank()) {
             imei = request.getQueryParams().getFirst("imei");
+        }
+        // OsmAnd / Traccar Client send the IMEI as `id` (FTW-130). Only on that route: elsewhere
+        // `id` is an ordinary parameter and must not pick the caller's bucket.
+        if ((imei == null || imei.isBlank()) && request.getPath().value().startsWith("/api/osmand")) {
+            imei = request.getQueryParams().getFirst("id");
         }
         if (imei != null && !imei.isBlank()) {
             return Mono.just("imei:" + RedisWindowRateLimiter.sanitize(imei));

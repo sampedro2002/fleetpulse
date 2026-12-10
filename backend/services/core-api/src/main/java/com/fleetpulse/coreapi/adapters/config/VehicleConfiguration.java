@@ -1,8 +1,17 @@
 package com.fleetpulse.coreapi.adapters.config;
 
+import com.fleetpulse.coreapi.application.port.out.AccountPort;
+import com.fleetpulse.coreapi.application.port.out.ChannelAccessPort;
+import com.fleetpulse.coreapi.application.port.out.IdentityProviderPort;
 import com.fleetpulse.coreapi.application.port.out.LiveStatePort;
+import com.fleetpulse.coreapi.application.port.out.UserDirectoryPort;
 import com.fleetpulse.coreapi.application.port.out.VehicleCatalogPort;
+import com.fleetpulse.coreapi.application.port.out.VehicleRegistryPort;
+import com.fleetpulse.coreapi.application.usecase.AuthorizeChannelSubscriptionUseCase;
+import com.fleetpulse.coreapi.application.usecase.CheckWriteAccessUseCase;
 import com.fleetpulse.coreapi.application.usecase.ListVisibleVehiclesUseCase;
+import com.fleetpulse.coreapi.application.usecase.ManageUsersUseCase;
+import com.fleetpulse.coreapi.application.usecase.RegisterVehicleUseCase;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,5 +24,28 @@ class VehicleConfiguration {
             VehicleCatalogPort vehicleCatalog,
             LiveStatePort liveStatePort) {
         return new ListVisibleVehiclesUseCase(vehicleCatalog, liveStatePort, Clock.systemUTC());
+    }
+
+    @Bean
+    AuthorizeChannelSubscriptionUseCase authorizeChannelSubscriptionUseCase(
+            VehicleCatalogPort vehicleCatalog,
+            ChannelAccessPort channelAccess) {
+        return new AuthorizeChannelSubscriptionUseCase(vehicleCatalog, channelAccess);
+    }
+
+    @Bean
+    CheckWriteAccessUseCase checkWriteAccessUseCase(AccountPort accounts) {
+        return new CheckWriteAccessUseCase(accounts);
+    }
+
+    @Bean
+    RegisterVehicleUseCase registerVehicleUseCase(AccountPort accounts, VehicleRegistryPort registry) {
+        return new RegisterVehicleUseCase(accounts, registry);
+    }
+
+    @Bean
+    ManageUsersUseCase manageUsersUseCase(AccountPort accounts, IdentityProviderPort identity,
+                                          UserDirectoryPort directory) {
+        return new ManageUsersUseCase(accounts, identity, directory);
     }
 }

@@ -29,6 +29,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./db/init-keycloak.sql:/docker-entrypoint-initdb.d/00-init-keycloak.sql:ro
+      - ./db/init-cms.sql:/docker-entrypoint-initdb.d/01-init-cms.sql:ro
       - ./db/postgres/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
     expose:
       - "5432"
@@ -183,6 +184,7 @@ services:
       PUBLIC_BASE_URL: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}"
       SENTRY_DSN: "${SENTRY_DSN:-}"
       SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-qa}"
+      SENTRY_TAGS_SERVICE: core-api
       TZ: "${TZ:-America/Guayaquil}"
     expose:
       - "8081"
@@ -215,6 +217,10 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: qa
+      # Sentry (FTW-63): empty DSN = off. The service tag separates the services in one project.
+      SENTRY_DSN: "${SENTRY_DSN:-}"
+      SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-qa}"
+      SENTRY_TAGS_SERVICE: gps-gateway
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-fleetpulse}"
       SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:?Define POSTGRES_USER in .env}"
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD in .env}"
@@ -261,6 +267,10 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: qa
+      # Sentry (FTW-63): empty DSN = off. The service tag separates the services in one project.
+      SENTRY_DSN: "${SENTRY_DSN:-}"
+      SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-qa}"
+      SENTRY_TAGS_SERVICE: api-gateway
       CORE_API_URI: http://core-api:8081
       GPS_GATEWAY_UPSTREAM: http://gps-gateway:8082
       ASSISTANT_URI: http://assistant:8080
@@ -306,11 +316,22 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: qa
+      # Sentry (FTW-63): empty DSN = off. The service tag separates the services in one project.
+      SENTRY_DSN: "${SENTRY_DSN:-}"
+      SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-qa}"
+      SENTRY_TAGS_SERVICE: assistant
       SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-fleetpulse}"
       SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:?Define POSTGRES_USER in .env}"
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD in .env}"
       CORE_API_URL: http://core-api:8081
       LLM_API_KEY_NAME: "${LLM_API_KEY_NAME:-}"
+      # FTW-78: JWT check and the OpenAI-compatible chat model ("none" = assistant answers 503).
+      KEYCLOAK_ISSUER_URI: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}/auth/realms/fleetpulse"
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/fleetpulse/protocol/openid-connect/certs
+      ASSISTANT_LLM_PROVIDER: "${ASSISTANT_LLM_PROVIDER:-none}"
+      ASSISTANT_LLM_BASE_URL: "${ASSISTANT_LLM_BASE_URL:-https://api.openai.com/v1}"
+      ASSISTANT_LLM_API_KEY: "${ASSISTANT_LLM_API_KEY:-}"
+      ASSISTANT_LLM_MODEL: "${ASSISTANT_LLM_MODEL:-gpt-4o-mini}"
       TZ: "${TZ:-America/Guayaquil}"
     expose:
       - "8080"
@@ -340,19 +361,33 @@ services:
     logging: *default-logging
 
   cms:
-    # Start only with COMPOSE_PROFILES=web once the image is published (FTW-123).
+    # Strapi 5 (FTW-58). Start only with COMPOSE_PROFILES=web once the image is published (FTW-123).
+    # Each environment has its own CMS database and admin users, so QA content never changes PROD.
+    # The CMS_* secrets are optional here so QA and PROD still start without the web profile;
+    # Strapi refuses to start if they are empty.
     profiles: ["web"]
     image: "${CMS_IMAGE:-fleetpulse-cms:qa}"
     restart: unless-stopped
     environment:
+      NODE_ENV: production
       DATABASE_CLIENT: postgres
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
-      DATABASE_NAME: "${POSTGRES_DB:-fleetpulse}"
+      DATABASE_NAME: "${CMS_DATABASE_NAME:-fleetpulse_cms}"
       DATABASE_USERNAME: "${POSTGRES_USER:?Define POSTGRES_USER in .env}"
       DATABASE_PASSWORD: "${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD in .env}"
+      APP_KEYS: "${CMS_APP_KEYS:-}"
+      API_TOKEN_SALT: "${CMS_API_TOKEN_SALT:-}"
+      ADMIN_JWT_SECRET: "${CMS_ADMIN_JWT_SECRET:-}"
+      TRANSFER_TOKEN_SALT: "${CMS_TRANSFER_TOKEN_SALT:-}"
+      JWT_SECRET: "${CMS_JWT_SECRET:-}"
+      ENCRYPTION_KEY: "${CMS_ENCRYPTION_KEY:-}"
+      CMS_SEED: "${CMS_SEED:-true}"
+      TZ: "${TZ:-America/Guayaquil}"
     expose:
       - "1337"
+    volumes:
+      - cms-uploads:/opt/app/public/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -391,6 +426,9 @@ services:
       PUBLIC_KEYCLOAK_URL: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}/auth"
       PUBLIC_KEYCLOAK_REALM: "${PUBLIC_KEYCLOAK_REALM:-fleetpulse}"
       PUBLIC_KEYCLOAK_CLIENT_ID: "${PUBLIC_KEYCLOAK_CLIENT_ID:-fleetpulse-web}"
+      # Sentry of the browser app (FTW-63): its own project, so its own DSN. Empty = off.
+      PUBLIC_SENTRY_DSN: "${FLEET_APP_SENTRY_DSN:-}"
+      PUBLIC_SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-qa}"
       TZ: "${TZ:-America/Guayaquil}"
     expose:
       - "4173"
@@ -410,8 +448,9 @@ services:
           memory: 128M
 
   customer-page:
-    # Start only with COMPOSE_PROFILES=web once the image is published (FTW-123).
-    profiles: ["web"]
+    # Own profile so COMPOSE_PROFILES=web can start the landing and the CMS before this
+    # image exists (FTW-123); add "customer" to COMPOSE_PROFILES once it is published.
+    profiles: ["customer"]
     image: "${CUSTOMER_PAGE_IMAGE:-fleetpulse-customer-page:qa}"
     restart: unless-stopped
     environment:
@@ -478,6 +517,8 @@ volumes:
     name: fleetpulse-qa-redis
   n8n-data:
     name: fleetpulse-qa-n8n
+  cms-uploads:
+    name: fleetpulse-qa-cms-uploads
   caddy-data:
     name: fleetpulse-qa-caddy-data
   caddy-config:

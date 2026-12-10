@@ -76,12 +76,13 @@ spring:
               uri: ${CORE_API_URI:http://core-api:8081}
               predicates:
                 - Path=/api/public/track
+            # OsmAnd / Traccar Client positions go to gps-gateway (FTW-130).
             - id: osmand
-              uri: ${CORE_API_URI:http://core-api:8081}
+              uri: ${GPS_GATEWAY_UPSTREAM:http://gps-gateway:8082}
               predicates:
                 - Path=/api/osmand
             - id: osmand-sub
-              uri: ${CORE_API_URI:http://core-api:8081}
+              uri: ${GPS_GATEWAY_UPSTREAM:http://gps-gateway:8082}
               predicates:
                 - Path=/api/osmand/**
             - id: api
@@ -118,6 +119,10 @@ fleetpulse:
         - /api/osmand
         - /api/osmand/**
         - /api/positions
+        # FTW-60: a browser cannot send Authorization in the WebSocket handshake;
+        # core-api checks the Keycloak token on the STOMP CONNECT frame instead.
+        - /ws
+        - /ws/**
   ratelimit:
     # Fixed window in seconds; the key is ratelimit:{scope}:{key}:{bucket}.
     window-seconds: 60
@@ -125,8 +130,8 @@ fleetpulse:
     routes:
       track: 5          # /api/public/track/** by IP
       track-root: 5
-      osmand: 1         # /api/osmand by IMEI (1 frame/second)
-      osmand-sub: 1
+      osmand: 60        # /api/osmand by IMEI: 60 per window = 1 frame/second on average (FTW-130)
+      osmand-sub: 60
       api: 60
       graphql: 30
       graphql-sub: 30

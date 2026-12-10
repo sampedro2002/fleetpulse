@@ -37,19 +37,22 @@ variable "dockerhub_username" {
 }
 
 variable "images" {
-  description = "Moving tags pushed by .github/workflows/deploy.yml on every push to main. Backend images go to bnsampedro/fleetpulsebackend and the fleet app to bnsampedro/fleetpulsefrontend."
+  description = "Moving tags pushed by .github/workflows/deploy.yml on every push to main. Backend images go to bnsampedro/fleetpulsebackend and the frontend apps to bnsampedro/fleetpulsefrontend."
   type        = map(string)
   default = {
     CORE_API_IMAGE    = "docker.io/bnsampedro/fleetpulsebackend:core-api-prod"
     GPS_GATEWAY_IMAGE = "docker.io/bnsampedro/fleetpulsebackend:gps-gateway-prod"
     API_GATEWAY_IMAGE = "docker.io/bnsampedro/fleetpulsebackend:api-gateway-prod"
     ASSISTANT_IMAGE   = "docker.io/bnsampedro/fleetpulsebackend:assistant-prod"
+    CMS_IMAGE         = "docker.io/bnsampedro/fleetpulsebackend:cms-prod"
     FLEET_APP_IMAGE   = "docker.io/bnsampedro/fleetpulsefrontend:fleet-app-prod"
+    LANDING_IMAGE     = "docker.io/bnsampedro/fleetpulsefrontend:landing-app-prod"
   }
 }
 
 variable "extra_env" {
-  type    = map(string)
+  type = map(string)
+  # COMPOSE_PROFILES = "web" is enabled by FTW-133 after the -prod images exist.
   default = {}
 }
 

@@ -13,6 +13,8 @@ const tauriBuild: FleetConfig = {
   keycloakUrl: "https://qa.fleetpulse.example.com/auth",
   keycloakRealm: "fleetpulse",
   keycloakClientId: "fleetpulse-app",
+  sentryDsn: "",
+  sentryEnvironment: "qa",
 };
 
 describe("oidcConfig", () => {

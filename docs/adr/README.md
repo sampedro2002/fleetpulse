@@ -11,7 +11,7 @@ This directory contains the Architecture Decision Records for **FleetPulse**, mi
 | ADR-003 | Identity | Accepted | [ADR-003-identity.md](ADR-003-identity.md) |
 | ADR-004 | Data stores | Accepted (extended by ADR-025) | [ADR-004-data-stores.md](ADR-004-data-stores.md) |
 | ADR-005 | Communication methods | Accepted | [ADR-005-communication-methods.md](ADR-005-communication-methods.md) |
-| ADR-006 | Landing page | Accepted; Strapi or Contentful still open | [ADR-006-landing-page.md](ADR-006-landing-page.md) |
+| ADR-006 | Landing page | Accepted (Strapi 5, FTW-58) | [ADR-006-landing-page.md](ADR-006-landing-page.md) |
 | ADR-007 | Payments | Accepted; provider chosen in Sprint 4 | [ADR-007-payments.md](ADR-007-payments.md) |
 | ADR-008 | Notifications | Accepted | [ADR-008-notifications.md](ADR-008-notifications.md) |
 | ADR-009 | AI | Accepted | [ADR-009-ai.md](ADR-009-ai.md) |

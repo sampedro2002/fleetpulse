@@ -249,8 +249,8 @@ After the first build you can see the crate versions with
 
 ## 5. QA and PROD
 
-Put the real URLs in `.env.qa.local` and `.env.prod.local` and run `pnpm desktop:qa|prod` and
-`pnpm android:qa|prod`. This needs HTTPS in QA and PROD (FTW-52), the Tauri origins in the
-server CORS and the `fleetpulse-app` URIs in Keycloak (see [docs/devops/tauri.md](../../docs/devops/tauri.md),
-section 7). The installers and APKs go to a GitHub Release. No signing key is stored in the
-repository.
+The `.env.qa.example` and `.env.prod.example` files already contain the real domains (`https://qa.fleetpulse.systems` and `https://fleetpulse.systems`). Copy them to `.env.qa.local` and `.env.prod.local` to build locally with `pnpm desktop:qa|prod` and `pnpm android:qa|prod`.
+
+QA uses identifier `com.fleetpulse.fleet.qa` and PROD uses `com.fleetpulse.fleet`, so both variants can be installed side by side on Windows and Android. When switching between QA and PROD locally on Android, run `pnpm tauri android init` again so the generated Android project picks up the active identifier.
+
+Automated releases are built and published by [`.github/workflows/release-apps.yml`](../../../.github/workflows/release-apps.yml) on pushes to `test` (QA pre-release `fleet-qa-v<MAJOR>.<MINOR>.<run_number>` + optional Firebase App Distribution) and `main` (PROD release `fleet-v<VERSION>`). See [docs/devops/tauri.md](../../../docs/devops/tauri.md) (sections 5 and 6) for the secrets, keystore generation, and Firebase setup. No signing key is stored in the repository.

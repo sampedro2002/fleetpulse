@@ -14,7 +14,11 @@ ask:
         description: Answer
         content: { application/json: { schema: { $ref: '../components.yaml#/schemas/AskResult' } } }
       '400': { $ref: '../components.yaml#/responses/BadRequest' }
+      '401': { $ref: '../components.yaml#/responses/Unauthorized' }
       '403': { $ref: '../components.yaml#/responses/Forbidden' }
+      '503':
+        description: No language model configured in this environment (ASSISTANT_UNAVAILABLE)
+        content: { application/json: { schema: { $ref: '../components.yaml#/schemas/Error' } } }
 
 search:
   servers: [{ url: /, description: API gateway assistant route }]

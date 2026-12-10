@@ -21,7 +21,9 @@ FROM docker.io/nginxinc/nginx-unprivileged:1.27.4-alpine AS runtime
 ENV PUBLIC_API_URL="" \
     PUBLIC_KEYCLOAK_URL="" \
     PUBLIC_KEYCLOAK_REALM=fleetpulse \
-    PUBLIC_KEYCLOAK_CLIENT_ID=fleetpulse-web
+    PUBLIC_KEYCLOAK_CLIENT_ID=fleetpulse-web \
+    PUBLIC_SENTRY_DSN="" \
+    PUBLIC_SENTRY_ENVIRONMENT=""
 
 COPY --from=build /workspace/frontend/apps/fleet/dist /usr/share/nginx/html/app
 COPY frontend/apps/fleet/nginx/default.conf.template /etc/nginx/templates/default.conf.template

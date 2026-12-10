@@ -24,6 +24,19 @@ resource "random_password" "n8n" {
   special = false
 }
 
+# Strapi (FTW-58 / FTW-126): different secrets in each environment, kept in the encrypted state.
+resource "random_password" "cms_app_key" {
+  count   = 4
+  length  = 32
+  special = false
+}
+
+resource "random_password" "cms" {
+  for_each = toset(["API_TOKEN_SALT", "ADMIN_JWT_SECRET", "TRANSFER_TOKEN_SALT", "JWT_SECRET", "ENCRYPTION_KEY"])
+  length   = 40
+  special  = false
+}
+
 locals {
   env_path = "/fleetpulse/${var.env}/env"
 
@@ -63,6 +76,12 @@ locals {
     KEYCLOAK_ADMIN_PASSWORD = random_password.keycloak_admin.result
     KEYCLOAK_BACKEND_SECRET = random_password.keycloak_backend.result
     N8N_ENCRYPTION_KEY      = random_password.n8n.result
+    CMS_APP_KEYS            = join(",", random_password.cms_app_key[*].result)
+    CMS_API_TOKEN_SALT      = random_password.cms["API_TOKEN_SALT"].result
+    CMS_ADMIN_JWT_SECRET    = random_password.cms["ADMIN_JWT_SECRET"].result
+    CMS_TRANSFER_TOKEN_SALT = random_password.cms["TRANSFER_TOKEN_SALT"].result
+    CMS_JWT_SECRET          = random_password.cms["JWT_SECRET"].result
+    CMS_ENCRYPTION_KEY      = random_password.cms["ENCRYPTION_KEY"].result
   }
 
   placeholder = "REPLACE_ME"

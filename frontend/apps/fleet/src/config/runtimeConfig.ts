@@ -11,11 +11,14 @@ export interface FleetConfig {
   keycloakUrl: string;
   keycloakRealm: string;
   keycloakClientId: string;
+  /** Empty: Sentry is off (local, tests, or an environment without a project). FTW-63. */
+  sentryDsn: string;
+  sentryEnvironment: string;
 }
 
 export type ConfigSource = Partial<Record<keyof FleetConfig, unknown>>;
 
-const URL_FIELDS: ReadonlyArray<keyof FleetConfig> = ["apiBaseUrl", "keycloakUrl"];
+const URL_FIELDS: ReadonlyArray<keyof FleetConfig> = ["apiBaseUrl", "keycloakUrl", "sentryDsn"];
 
 function isAbsoluteUrl(value: string): boolean {
   try {
@@ -48,6 +51,8 @@ export function resolveConfig(file: ConfigSource, env: ConfigSource, origin: str
     keycloakUrl: withoutTrailingSlash(pick("keycloakUrl", file.keycloakUrl, env.keycloakUrl) ?? `${origin}/auth`),
     keycloakRealm: pick("keycloakRealm", file.keycloakRealm, env.keycloakRealm) ?? "fleetpulse",
     keycloakClientId: pick("keycloakClientId", file.keycloakClientId, env.keycloakClientId) ?? "fleetpulse-web",
+    sentryDsn: pick("sentryDsn", file.sentryDsn, env.sentryDsn) ?? "",
+    sentryEnvironment: pick("sentryEnvironment", file.sentryEnvironment, env.sentryEnvironment) ?? "local",
   };
 }
 
@@ -57,6 +62,8 @@ function envSource(): ConfigSource {
     keycloakUrl: import.meta.env.VITE_KEYCLOAK_URL,
     keycloakRealm: import.meta.env.VITE_KEYCLOAK_REALM,
     keycloakClientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID,
+    sentryDsn: import.meta.env.VITE_SENTRY_DSN,
+    sentryEnvironment: import.meta.env.VITE_SENTRY_ENVIRONMENT,
   };
 }
 

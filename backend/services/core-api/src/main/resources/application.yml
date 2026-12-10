@@ -18,6 +18,12 @@ spring:
 fleetpulse:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  # Keycloak Admin REST API used to create drivers and vehicle owners (FTW-117).
+  keycloak:
+    admin-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8080}
+    realm: fleetpulse
+    client-id: fleetpulse-backend
+    client-secret: ${KEYCLOAK_BACKEND_SECRET:change-me}
 
 management:
   endpoints:
@@ -60,3 +66,7 @@ spring:
 fleetpulse:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  # Keycloak runs next to core-api in the QA, PROD and AWS compose files, under /auth.
+  keycloak:
+    admin-url: ${KEYCLOAK_ADMIN_URL:http://keycloak:8080/auth}
+    client-secret: ${KEYCLOAK_BACKEND_SECRET}

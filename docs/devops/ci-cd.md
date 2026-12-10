@@ -8,8 +8,10 @@ Workflows (all actions pinned to a full commit SHA):
 
 | File | Trigger | What it does |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | every PR and every push to `dev`, `test`, `main` | `pnpm install --frozen-lockfile` + `pnpm turbo run lint test build` (front-end) in parallel with `./gradlew build` (back-end) |
+| `.github/workflows/ci.yml` | every PR to `dev`, `test`, `main` and every push to `main` | `Frontend (pnpm / turbo)` (lint, typecheck, build, Vitest `lcov` coverage) and `Backend (Gradle)` (`./gradlew build jacocoTestReport`) in parallel, followed by `Quality analysis` (SonarCloud scan reusing those artifacts; see [sonarqube.md](sonarqube.md)) |
+| `.github/workflows/commitlint.yml` | every PR to `dev`, `test`, `main` | validates Conventional Commits + Jira key (`Commit messages`) |
 | `.github/workflows/deploy.yml` | push to `test` (QA) and push to `main` (production) | discover every `Dockerfile` (backend services and front-end apps) → build/push images to Docker Hub. Publishing the moving tags **is** the deploy: the replicas' `fleetpulse-sync` timer pulls the branch and the images (no SSH) |
+| `.github/workflows/security.yml` | push to `dev`/`test`, PRs to `dev`, `test`, `main` (docs-only diffs skipped), weekly schedule, manual dispatch and a successful `Deploy` on `test` | `Dependency-Check` (post-merge/schedule/manual, HTML + SARIF to code scanning), `pnpm audit` (PRs + post-merge, report only) and `ZAP baseline (QA)` (non-blocking). Not a required check yet (FTW-101) |
 
 ## 1. Secrets to create
 
@@ -19,6 +21,8 @@ Repo → Settings → Secrets and variables → Actions → **New repository sec
 | --- | --- | --- |
 | `DOCKERHUB_USERNAME` | Docker Hub user/namespace | `deploy.yml` (image tags + login) |
 | `DOCKERHUB_TOKEN` | Docker Hub **access token** (not the password) | `deploy.yml` (login) |
+| `SONAR_TOKEN` | SonarCloud analysis token (see [sonarqube.md](sonarqube.md)) | `ci.yml` (`Quality analysis`) |
+| `NVD_API_KEY` | NVD API key ([request one](https://nvd.nist.gov/developers/request-an-api-key)) | `security.yml` (`Dependency-Check`), and local runs (`nvdApiKey` in `%USERPROFILE%\.gradle\gradle.properties` or `NVD_API_KEY`). Optional but recommended: without it the NVD update is slow and may be throttled |
 
 There is no host or SSH secret any more (FTW-48): CI only pushes images, and the
 replicas pull them by themselves. The pipeline never opens an SSH session; see
@@ -26,6 +30,38 @@ the [AWS deploy runbook](aws-deploy-runbook.md) for access and troubleshooting.
 
 > No secret value belongs in the repo: only placeholder names in
 > `infra/.env.example`. Nothing here is ever printed by the workflows.
+
+### Security scans (FTW-101)
+
+Repo → Settings → Secrets and variables → Actions → **Variables** tab:
+
+| Variable | Value | Used by |
+| --- | --- | --- |
+| `QA_BASE_URL` | Public QA URL, for example `https://qa.example.com` | `security.yml` (`ZAP baseline (QA)`) |
+
+`security.yml` does not block a merge: none of its jobs is in the required
+status checks of the rulesets.
+
+| Job | Blocks? | Where to look |
+| --- | --- | --- |
+| `Dependency-Check` | Post-merge (`dev`/`test`), weekly, manual — only on CVSS >= 9 (`failBuildOnCVSS` in `build.gradle.kts`); PRs run locally | Gradle log, `dependency-check-reports` artifact and **Security → Code scanning** (SARIF) |
+| `pnpm audit` | No (`continue-on-error`, report only) | Job log and the `pnpm-audit` artifact (`pnpm-audit.json`) |
+| `ZAP baseline (QA)` | No (`fail_action: false`) | `zap-baseline-report` artifact (HTML + JSON) |
+
+The ZAP baseline runs on demand (`workflow_dispatch`) and after a successful
+`Deploy` on `test`. It needs the workflow file on the default branch, so the
+`Deploy` trigger starts working after the merge. False positives are tuned in
+`.zap/rules.tsv` (rule id, `IGNORE`/`WARN`/`FAIL`, reason); the thresholds and
+how to read the reports are in [`docs/specs/FTW-101.md`](../specs/FTW-101.md).
+
+#### Run the scans locally before a PR
+
+See [docs/devops/dependency-check.md](dependency-check.md) for the full local setup (`nvdApiKey` in `%USERPROFILE%\.gradle\gradle.properties`, heap settings, and report paths). Quick commands from the repo root:
+
+```powershell
+.\gradlew dependencyCheckAnalyze --no-daemon "-Dorg.gradle.jvmargs=-Xmx4g"
+pnpm audit --audit-level=high
+```
 
 ## 2. Environments to create
 
@@ -46,8 +82,9 @@ Repo → Settings → Branches → Add branch rule for **each** of `dev`, `test`
 `main`:
 
 - Require a pull request before merging → **1 approval**.
-- Require status checks to pass → select **`Frontend (pnpm / turbo)`** and
-  **`Backend (Gradle)`** (the two `ci.yml` job names).
+- Require status checks to pass → select **`Frontend (pnpm / turbo)`**,
+  **`Backend (Gradle)`**, **`Quality analysis`** (from `ci.yml`; on `dev` and `test`)
+  and **`Commit messages`** (from `commitlint.yml`).
 - Require conversation resolution before merging.
 - Do **not** allow force pushes or deletions.
 
@@ -97,7 +134,7 @@ compose service, so the same image runs in both environments.
 
 ### 4.1 Tag scheme (CI vs. manual)
 
-- **CI (`deploy.yml`):** tags images with `<svc>-<full-commit-sha>` and the floating environment tag `<svc>-qa` (test) or `<svc>-prod` (main). On main it also publishes `<svc>-<MAJOR.MINOR.PATCH>` and refuses to overwrite it (bump `VERSION` first).
+- **CI (`deploy.yml`):** follows *Build Once, Deploy Many*. On `test` (QA), builds changed services once and tags `<svc>-v<run_number>`, `<svc>-<full-commit-sha>` and `<svc>-qa`. On `main` (production), never rebuilds: promotes the exact `<svc>-qa` manifest digest via `docker buildx imagetools create` to `<svc>-prod`, `<svc>-<MAJOR.MINOR.PATCH>` (refusing to overwrite an existing release tag — bump `VERSION` first), `<svc>-v<run_number>` and `<svc>-<full-commit-sha>`, skipping services whose prod digest already matches QA.
 - **Manual runbook (`manual-deploy.md`):** tags images with `qa-<short-sha>` and promotes the exact same digest to `prod-<short-sha>` via `docker buildx imagetools create`.
 
 ### 4.2 How the images reach `compose.qa/prod.yaml`

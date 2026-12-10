@@ -37,7 +37,7 @@ public class VehicleListController {
                 .toList();
     }
 
-    private static VehicleResponse toResponse(VehicleWithLiveState item) {
+    static VehicleResponse toResponse(VehicleWithLiveState item) {
         VehicleSummary v = item.vehicle();
         LiveState live = item.live();
         return new VehicleResponse(

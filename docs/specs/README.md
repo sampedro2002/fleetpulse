@@ -20,14 +20,30 @@ development) means that logs, metrics and Sentry errors are defined with each fe
 | [`FTW-36.md`](FTW-36.md) | SDD template task (this folder) |
 | [`FTW-41.md`](FTW-41.md) | Keycloak realm for production and Tauri client (retroactive) |
 | [`FTW-42.md`](FTW-42.md) | GitHub Actions CI/CD for QA and production (retroactive) |
+| [`FTW-45.md`](FTW-45.md) | Public landing page with Astro (SSR) reading the Strapi CMS |
 | [`FTW-46.md`](FTW-46.md) | Login with Keycloak and the vehicle list in apps/fleet |
 | [`FTW-47.md`](FTW-47.md) | Images on Docker Hub and manual deployment runbook for QA and PROD |
 | [`FTW-48.md`](FTW-48.md) | Terraform per environment (retroactive) |
 | [`FTW-50.md`](FTW-50.md) | API gateway with Spring Cloud Gateway (retroactive) |
 | [`FTW-51.md`](FTW-51.md) | Shared Postman workspace with QA and PROD environments |
+| [`FTW-55.md`](FTW-55.md) | Backend unit and integration tests with JUnit 5, Testcontainers and a JaCoCo gate |
 | [`FTW-56.md`](FTW-56.md) | CORS per environment and Keycloak resource server in core-api |
 | [`FTW-57.md`](FTW-57.md) | Hexagonal structure of the backend and ArchUnit rules |
+| [`FTW-58.md`](FTW-58.md) | Strapi CMS content models for the landing page (QA and PROD separate) |
+| [`FTW-61.md`](FTW-61.md) | Operator live map in the fleet app with WebSocket (STOMP) updates |
+| [`FTW-62.md`](FTW-62.md) | Owner/driver live map and customer tracking link view (polling every 5 s) |
+| [`FTW-63.md`](FTW-63.md) | Sentry in the Spring services and the fleet app, alerts per environment |
+| [`FTW-70.md`](FTW-70.md) | Frontend unit tests (Vitest, 80 % gate) and E2E tests (Playwright) |
+| [`FTW-73.md`](FTW-73.md) | Expiration and revocation of the customer tracking link (410 Gone) |
+| [`FTW-78.md`](FTW-78.md) | Fleet assistant with Spring AI (POST /assistant/ask, OpenAI-compatible model) |
 | [`FTW-89.md`](FTW-89.md) | apps/fleet packaged with Tauri for desktop and Android (QA and PROD) |
+| [`FTW-101.md`](FTW-101.md) | Dependency-Check, pnpm audit, ZAP baseline and security headers |
+| [`FTW-121.md`](FTW-121.md) | Site24x7 uptime checks per environment, with gateway health through Caddy |
+| [`FTW-125.md`](FTW-125.md) | Docker image tags per environment, pinned deploys and rollback |
+| [`FTW-126.md`](FTW-126.md) | Every QA image published, rebuilt on shared build changes, customer-page profile |
+| [`FTW-130.md`](FTW-130.md) | OsmAnd / Traccar Client positions received in gps-gateway |
+| [`FTW-131.md`](FTW-131.md) | SonarCloud quality gate on pull requests to dev, with frontend coverage |
+| [`FTW-132.md`](FTW-132.md) | Promote dev to QA: the automatic path through fleetpulse-alb and the replica |
 
 ## How to use it
 

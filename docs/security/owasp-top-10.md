@@ -26,9 +26,11 @@ CI/CD and PR workflow, 6.2 AWS cloud infrastructure, 4.6 to 4.8 APIs, 5.x Data a
 
 ## 2. Expected evidence by environment
 
-QA collects the evidence on every deploy to `test`. Production is promoted only with 0 high
-findings (FTW-101) through the weekly PR to `main` (6.1). Evidence is kept as pipeline
-artifacts or screenshots with date, build and result (8.1).
+QA collects the evidence on every deploy to `test` (the ZAP baseline runs after each
+successful deploy, FTW-101). Production is promoted through the weekly PR to `main` (6.1);
+until the FTW-101 scans stop being report-only, the "0 high findings" gate is a manual check
+of their reports. Evidence is kept as pipeline artifacts or screenshots with date, build and
+result (8.1).
 
 | Risk | Evidence in QA | Evidence in production |
 | --- | --- | --- |
@@ -36,14 +38,14 @@ artifacts or screenshots with date, build and result (8.1).
 | A02 | ZAP report without TLS or cookie findings; HSTS present; no secrets in the repository or images | Valid certificate and HSTS on the public domain; secrets only in Secrets Manager |
 | A03 | ZAP baseline with 0 high injection findings; malformed input rejected with 400 | ZAP passive scan on the release; no injection errors in Sentry |
 | A04 | TC-US12 and TC-US13 of 8.1 pass | Every command has its audit entry with user, time, reason and result |
-| A05 | ZAP finds the four security headers; a request from another origin gets 403 | Header check on the public domain; only the gateway and the GPS port are public |
+| A05 | ZAP finds the security headers (CSP, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`); a request from another origin gets 403 | Header check on the public domain; only the gateway and the GPS port are public |
 | A06 | Dependency-Check, `pnpm audit` and Trivy reports with 0 high findings, or each one justified | Promoted images are the same scanned images (same commit tag) |
 | A07 | 5 wrong passwords lock the account; an expired token gets 401; realm export matches 7.1 | Production realm export matches 7.1; PKCE required on public clients |
 | A08 | Invalid webhook signature rejected; repeated event applied once; direct push to a protected branch refused | Branch protection active on `main`; payment events processed once |
 | A09 | A test error reaches the Sentry QA project and alerts; logs carry the request ID | Sentry production alerts reach the team; uptime monitor active |
 | A10 | No endpoint accepts a URL to fetch; outbound calls only to configured hosts | Security groups allow outbound traffic only to the configured services |
 
-## 3. Status in the repository (`dev`, 2026-12-01)
+## 3. Status in the repository (`dev`, 2026-12-10)
 
 What the code on `dev` already shows for each control. **Done** = present in the repository;
 **Partial** = part of the control exists; **Planned** = only the Jira task exists.
@@ -52,10 +54,10 @@ What the code on `dev` already shows for each control. **Done** = present in the
 | --- | --- | --- | --- |
 | A01 | Partial | The gateway validates the Keycloak JWT (`backend/services/api-gateway/.../config/SecurityConfig.java`, OAuth2 Resource Server); roles defined in `infra/keycloak/realm-fleetpulse.json` | `@PreAuthorize` and permission tests in the Core API (FTW-94); expiring links (FTW-73) |
 | A02 | Partial | HSTS in `SecurityHeadersWebFilter.java` and `infra/Caddyfile`; secrets read from AWS Secrets Manager in `infra/terraform/modules/compute`; `.env.example` holds no real secrets | Cloudflare TLS and WAF (FTW-49); Stripe Checkout (FTW-77) |
-| A03 | Planned | No request validation yet | Bean Validation and tests (FTW-55); GraphQL endpoint (FTW-44); ZAP (FTW-101) |
+| A03 | Partial | No request validation yet. The passive ZAP baseline in `.github/workflows/security.yml` reports injection and header findings on the QA site (FTW-101) | Bean Validation and tests (FTW-55); GraphQL endpoint (FTW-44); ZAP active scan |
 | A04 | Partial | Engine stop safety rules in `backend/services/core-api/.../commands/domain/SafeParkedPolicy.java` (FTW-87); SDD specs in `docs/specs/` | Acceptance tests (FTW-97) |
-| A05 | Partial | `SecurityHeadersWebFilter.java` sets CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` and removes `Server`; CORS per environment in `application.yml`, `infra/compose.qa.yaml` and `infra/compose.prod.yaml` | CORS in the Core API (FTW-56); ZAP header check (FTW-101) |
-| A06 | Partial | `pnpm install --frozen-lockfile` and Gradle build in `.github/workflows/ci.yml` | Dependency-Check, `pnpm audit` and Trivy steps (FTW-101); images (FTW-47) |
+| A05 | Partial | `SecurityHeadersWebFilter.java` sets CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and removes `Server`; `infra/Caddyfile` sends the same headers plus the page CSP to the landing and `/app/*`; CORS per environment in `application.yml`, `infra/compose.qa.yaml` and `infra/compose.prod.yaml` | CORS in the Core API (FTW-56); the ZAP baseline runs but is report-only (FTW-101) |
+| A06 | Partial | `security.yml` runs OWASP Dependency-Check (HTML + SARIF, CVSS >= 9 blocks) and `pnpm audit --audit-level=high` (report only) on PRs, weekly and on demand; `pnpm install --frozen-lockfile` and Gradle build in `.github/workflows/ci.yml` | Trivy image scan (FTW-47); raise the thresholds and make the jobs required once the backlog is clean (FTW-101) |
 | A07 | Done (config) | `realm-fleetpulse.json`: `bruteForceProtected`, `failureFactor: 5`, password policy `length(8)` + `passwordHistory(3)`, `accessTokenLifespan: 300`, `revokeRefreshToken: true`, PKCE `S256` | Lockout test in QA; Resource Server in the Core API (FTW-56) |
 | A08 | Partial | Images tagged with `github.sha` in `.github/workflows/deploy.yml`; `CODEOWNERS`; commitlint workflow; lockfiles committed | Signed webhook (FTW-77); n8n promotion (FTW-84); command history (FTW-86) |
 | A09 | Partial | `RequestIdWebFilter.java` adds `X-Request-Id` at the gateway; Sentry DSN variables in `.env.example` and compose files | Sentry SDK and alerts (FTW-63); AWS logs and uptime (FTW-98) |
@@ -67,8 +69,8 @@ What the code on `dev` already shows for each control. **Done** = present in the
 | --- | --- | --- |
 | A10 has no dedicated Jira task; the FTW-98 checklist covers rate limits but not SSRF | Create "Outbound allow-list and SSRF tests" or add it to the checklist of FTW-98 | Bruno |
 | Site24x7 uptime (A09) has no task; FTW-63 covers Sentry only | Add Site24x7 to FTW-63 or FTW-98 | Bruno |
-| FTW-101 says `npm audit`; the monorepo uses pnpm only | Use `pnpm audit` in FTW-101 | Bruno |
-| No security scan runs in `ci.yml` yet | Add the FTW-101 scans as a job on the deploy to QA | Bruno |
+| The security scans are report-only (`failBuildOnCVSS = 9`, `pnpm audit` non-blocking, `fail_action: false`) | Clean the current advisories, then lower the threshold, make `pnpm audit` blocking and turn `fail_action` on (FTW-101) | Bruno |
+| No Trivy scan of the published images | Add it to FTW-47 or the `deploy.yml` follow-up | Bruno |
 | The GPS103 TCP channel (port 5001) is not encrypted (7.1) | Keep the compensating controls: restricted ingress, registered devices, rate limit (FTW-98), field test (FTW-99) | Bruno, Esteban |
 | FTW-50 says `apps/gateway`; the repository uses `backend/services/api-gateway` | Update the path in FTW-50 | Bruno |
 

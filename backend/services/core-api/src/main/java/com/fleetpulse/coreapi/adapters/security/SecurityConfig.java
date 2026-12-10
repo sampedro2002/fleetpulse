@@ -1,7 +1,13 @@
 package com.fleetpulse.coreapi.adapters.security;
 
+import com.fleetpulse.websecurity.JsonAccessDeniedHandler;
+import com.fleetpulse.websecurity.JsonAuthenticationEntryPoint;
+import com.fleetpulse.websecurity.KeycloakRolesConverter;
+import com.fleetpulse.websecurity.WebSecuritySupport;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,17 +23,20 @@ import org.springframework.security.web.SecurityFilterChain;
  * depth), so a request that skips the gateway is still rejected.
  */
 @Configuration(proxyBeanMethods = false)
+@Import(WebSecuritySupport.class)
 class SecurityConfig {
 
     /**
      * Paths without a Keycloak token. Same list as the API gateway
      * ({@code fleetpulse.gateway.security.public-paths}): the customer tracking link, OsmAnd
      * ingestion and public positions check their own token or IMEI in core-api (contract
-     * {@code paths/public.yaml} and {@code paths/devices.yaml}).
+     * {@code paths/public.yaml} and {@code paths/devices.yaml}). The {@code /ws} handshake cannot
+     * carry a bearer header from a browser: the token is checked on the STOMP CONNECT (FTW-60).
      */
     static final String[] PUBLIC_PATHS = {
         "/actuator/health", "/actuator/health/**",
-        "/api/public/**", "/api/osmand", "/api/osmand/**", "/api/positions"
+        "/api/public/**", "/api/osmand", "/api/osmand/**", "/api/positions",
+        "/ws", "/ws/**"
     };
 
     @Bean
@@ -46,6 +55,10 @@ class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(PUBLIC_PATHS).permitAll()
+                        // x-roles of createVehicle in the contract (FTW-116).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vehicles").hasRole("ACCOUNT_ADMIN")
+                        // x-roles of the users endpoints in the contract (FTW-117).
+                        .requestMatchers("/api/v1/users", "/api/v1/users/**").hasRole("ACCOUNT_ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)

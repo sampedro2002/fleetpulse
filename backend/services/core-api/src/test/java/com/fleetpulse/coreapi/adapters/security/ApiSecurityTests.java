@@ -66,8 +66,8 @@ class ApiSecurityTests {
 
     @Test
     void leavesTheSamePublicPathsAsTheGatewayWithoutToken() throws Exception {
-        // No controller yet (later tasks), so the answer is 404, never 401.
-        mvc.perform(get("/api/public/track/share-token")).andExpect(status().isNotFound());
+        // No controller yet (later tasks), so the answer is 404, never 401. The customer
+        // tracking link has its controller since FTW-73: PublicTrackTests calls it without a token.
         mvc.perform(get("/api/osmand")).andExpect(status().isNotFound());
         mvc.perform(get("/api/positions")).andExpect(status().isNotFound());
     }

@@ -13,9 +13,11 @@
 
 ## CI
 
-<!-- Both checks must be green before the 1 required approval. See docs/devops/ci-cd.md -->
+<!-- Required checks must be green before the 1 required approval. See docs/devops/ci-cd.md and docs/devops/sonarqube.md -->
 - [ ] `Frontend (pnpm / turbo)` passes
 - [ ] `Backend (Gradle)` passes
+- [ ] `Quality analysis` passes
+- [ ] `Commit messages` passes
 
 ## Test Checklist
 

@@ -45,6 +45,10 @@ services:
     environment:
       KC_DB_URL: "jdbc:postgresql://${DB_HOST:?Define DB_HOST}:5432/keycloak?sslmode=require"
       KC_CACHE: local
+    # Rendered by fleetpulse-sync with PUBLIC_HOSTNAME and KEYCLOAK_BACKEND_SECRET expanded
+    # (Keycloak 26 --import-realm does not expand ${env.*} placeholders on its own).
+    volumes: !override
+      - /opt/fleetpulse/keycloak:/opt/keycloak/data/import:ro
     depends_on: !reset {}
 
   core-api:
@@ -100,6 +104,9 @@ services:
   cms:
     environment:
       DATABASE_HOST: "${DB_HOST:?Define DB_HOST}"
+      # RDS forces TLS (FTW-58).
+      DATABASE_SSL: "true"
+    # Uploads stay on each replica; keep images in the seed or move uploads to S3 later.
     depends_on: !reset {}
 
   caddy:

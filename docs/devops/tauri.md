@@ -10,7 +10,7 @@ There are two variants. Both use the Keycloak public client `fleetpulse-app`.
 | QA | FleetPulse Fleet QA | `frontend/apps/fleet/.env.qa.local` | `pnpm desktop:qa` | `pnpm android:qa` |
 | PROD | FleetPulse Fleet | `frontend/apps/fleet/.env.prod.local` | `pnpm desktop:prod` | `pnpm android:prod` |
 
-Both variants share the application id `com.fleetpulse.fleet`: install one at a time.
+QA uses identifier `com.fleetpulse.fleet.qa` and PROD uses `com.fleetpulse.fleet` (with separate Windows WiX upgrade codes), so both variants can be installed side by side.
 
 ## 1. Prerequisites (Windows)
 
@@ -90,23 +90,49 @@ without a signing key (`adb install -r <file>.apk`, or copy it to the phone). It
 `frontend/apps/fleet/src-tauri/gen/android/app/build/outputs/apk/universal/debug/`.
 A signed release APK (section 5) comes with the pipeline of FTW-91.
 
-## 5. Signing the APK
+## 4.1 Switching between QA and PROD locally on Android
 
-The keystore and its passwords never go into the repository.
+Run `pnpm tauri android init` again after switching between QA and PROD locally so the generated Android project in `src-tauri/gen/android/` matches the variant's application identifier.
+
+## 5. Automated release pipeline and signing (FTW-91)
+
+[`.github/workflows/release-apps.yml`](../../.github/workflows/release-apps.yml) builds the Windows installers (`-setup.exe`, `.msi`) and a signed Android APK on pushes to `test` (QA pre-release `fleet-qa-v<MAJOR>.<MINOR>.<run_number>`) and `main` (PROD release `fleet-v<VERSION>`).
+
+1. `prepare` computes the target environment, version, and tag from `VERSION`, and creates (or reuses on re-run) a **draft** GitHub Release.
+2. `windows` and `android` build in parallel, patch `tauri.conf.json` (version and, on `main`, `tauri.prod.conf.json`), and upload the installers and signed APK to the draft release.
+3. `publish` smoke-checks `<origin>/app/` and the Keycloak OIDC discovery endpoint, publishes the release (`--draft=false`), and on QA distributes the APK to Firebase App Distribution (`qa-testers`) if the Firebase secrets are configured.
+
+### Secrets and variables
+
+| Name | Kind | Scope | Used by |
+| --- | --- | --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | secret | environment `qa` / `prod` | `android` |
+| `ANDROID_KEYSTORE_PASSWORD` | secret | environment `qa` / `prod` | `android` |
+| `ANDROID_KEY_ALIAS` | variable | environment `qa` / `prod` | `android` |
+| `ANDROID_KEY_PASSWORD` | secret | environment `qa` / `prod` | `android` |
+| `FIREBASE_SERVICE_ACCOUNT` | secret (JSON) | environment `qa` | `publish` (optional) |
+| `FIREBASE_ANDROID_APP_ID_QA` | variable | environment `qa` | `publish` (optional) |
+| `FLEET_ORIGIN_QA`, `FLEET_ORIGIN_PROD`, `FLEET_SENTRY_DSN` | variable | repository | `prepare` / build (optional) |
+
+### Generating the Android keystore
+
+The keystore and its passwords never go into the repository. Generate a PKCS12 keystore and encode it to base64 for `ANDROID_KEYSTORE_BASE64` (PowerShell):
 
 ```powershell
-keytool -genkey -v -keystore $env:USERPROFILE\fleetpulse-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+keytool -genkeypair -v -keystore $env:USERPROFILE\fleetpulse-qa.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias fleetpulse
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\fleetpulse-qa.jks")) | Set-Clipboard
 ```
 
-Create `frontend/apps/fleet/src-tauri/gen/android/keystore.properties` (ignored by Git) with
-`password`, `keyAlias` and `storeFile`, and read it in `app/build.gradle.kts` as in
-https://v2.tauri.app/distribute/sign/android/. The CI pipeline (FTW-91) will read the same
-values from GitHub secrets.
+Set `ANDROID_KEY_ALIAS` to `fleetpulse` and store the keystore and key passwords in `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_PASSWORD`. Keep a backup of the keystore outside the repo: losing it breaks in-place Android updates.
 
-## 6. Delivery
+## 6. Firebase App Distribution (QA)
 
-Attach the installers and the APKs to the GitHub release (or the Confluence page of the
-sprint). Never commit them.
+1. In the Firebase Console, create or select the project and add an Android app with package name `com.fleetpulse.fleet.qa`.
+2. Copy its App ID (`1:...:android:...`) into the `qa` environment variable `FIREBASE_ANDROID_APP_ID_QA`.
+3. Under **App Distribution → Testers & Groups**, create the group `qa-testers`.
+4. In Google Cloud IAM, create a service account with the role **Firebase App Distribution Admin**, download its JSON key, and store the full JSON in the `qa` environment secret `FIREBASE_SERVICE_ACCOUNT`.
+
+If either `FIREBASE_SERVICE_ACCOUNT` or `FIREBASE_ANDROID_APP_ID_QA` is unset, `publish` logs a notice and skips distribution without failing the release.
 
 ## 7. Server configuration (once per environment)
 

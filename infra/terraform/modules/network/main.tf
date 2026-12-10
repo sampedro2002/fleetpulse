@@ -106,7 +106,8 @@ resource "aws_vpc_endpoint" "gateway" {
 
 resource "aws_security_group" "alb" {
   name_prefix = "${var.name_prefix}-alb-"
-  description = "FleetPulse ALB: 80 and 443 from Cloudflare (or internet when cloudflare_only=false)"
+  # Keep the original description so AWS does not force-replace sg-alb while QA/PROD reference it.
+  description = "FleetPulse ALB: 80 and 443 from the internet"
   vpc_id      = aws_vpc.this.id
 
   tags = { Name = "${var.name_prefix}-alb" }

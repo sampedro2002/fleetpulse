@@ -96,12 +96,29 @@ schemas:
       name: { type: string, maxLength: 150 }
       email: { type: string, format: email }
       role: { $ref: '#/schemas/Role' }
+      canStopEngine:
+        type: boolean
+        default: false
+        description: Driver may request an engine stop without approval (US-04 #2). Only for DRIVER.
+      vehicleIds:
+        type: array
+        items: { type: string, format: uuid }
+        description: Vehicles the driver drives or the vehicle owner owns, all of the same account.
   User:
     allOf:
       - type: object
         properties:
           id: { type: string, format: uuid }
+          temporaryPassword:
+            type: string
+            readOnly: true
+            description: Only in the answer of createUser. Keycloak asks for a new one at the first login.
       - $ref: '#/schemas/UserInput'
+  TemporaryPassword:
+    type: object
+    required: [temporaryPassword]
+    properties:
+      temporaryPassword: { type: string }
 
   # Vehicles and positions
   GpsDevice:
@@ -260,10 +277,13 @@ schemas:
     required: [question]
     properties:
       question: { type: string, maxLength: 500 }
+      conversationId: { type: string, maxLength: 64, description: Optional. Omit it to start a new conversation; send back the value of AskResult.conversationId to continue one }
   AskResult:
     type: object
+    required: [answer, conversationId]
     properties:
       answer: { type: string }
+      conversationId: { type: string, description: Conversation the answer belongs to }
   SearchInput:
     type: object
     required: [query]

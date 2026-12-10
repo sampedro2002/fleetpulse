@@ -1,4 +1,4 @@
-import { Button } from "@fleetpulse/ui";
+import { Button, StatusBadge } from "@fleetpulse/ui";
 import type { VehicleListState } from "./useVehicleList";
 import type { VehicleRow } from "./vehicleRow";
 
@@ -58,7 +58,9 @@ export function VehicleListView({ state, rows, onRetry, onSignIn }: VehicleListV
             <td>{row.plate}</td>
             <td>{row.model}</td>
             <td>{row.deviceType}</td>
-            <td>{row.status}</td>
+            <td>
+              <StatusBadge status={row.status} />
+            </td>
             <td>{row.speed}</td>
             <td>{row.lastPosition}</td>
           </tr>

@@ -19,7 +19,7 @@ describe("toVehicleRow", () => {
       plate: "PBA-1234",
       model: "Toyota Hilux",
       deviceType: "COBAN",
-      status: "Online",
+      status: "online",
       speed: "43 km/h",
     });
     expect(row.lastPosition).not.toBe("Never reported");
@@ -27,13 +27,13 @@ describe("toVehicleRow", () => {
 
   it("shows Offline when the device is not online", () => {
     const row = toVehicleRow({ ...base, live: { online: false, lat: 0, lon: 0, recordedAt: "2026-12-01T10:00:00Z" } });
-    expect(row.status).toBe("Offline");
+    expect(row.status).toBe("offline");
     expect(row.speed).toBe("—");
   });
 
   it("shows No data when the device never reported", () => {
     const row = toVehicleRow(base);
-    expect(row.status).toBe("No data");
+    expect(row.status).toBe("no-data");
     expect(row.speed).toBe("—");
     expect(row.lastPosition).toBe("Never reported");
   });

@@ -18,6 +18,11 @@ export function setApiBaseUrl(url: string): void {
   baseUrl = url.replace(/\/+$/, "");
 }
 
+/** STOMP endpoint of FTW-60: same host as the API, with /ws instead of /api. */
+export function liveUrl(): string {
+  return baseUrl.replace(/^http/, "ws").replace(/\/api$/, "/ws");
+}
+
 export async function apiGet<T>(path: string, accessToken: string): Promise<T> {
   const url = `${baseUrl}${path}`;
   const response = await fetch(url, {
