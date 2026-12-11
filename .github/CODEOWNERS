@@ -4,14 +4,14 @@
 /infra/ @sampedro2002
 /.github/ @sampedro2002
 /docs/ @sampedro2002
-/backend/build-logic/ @sampedro2002
-/backend/gradle/ @sampedro2002
-/backend/settings.gradle.kts @sampedro2002
-/backend/build.gradle.kts @sampedro2002
+/apps/backend/build-logic/ @sampedro2002
+/apps/backend/gradle/ @sampedro2002
+/apps/backend/settings.gradle.kts @sampedro2002
+/apps/backend/build.gradle.kts @sampedro2002
 
 # Esteban - backend services and API contracts
 # TODO: add GitHub handle for Esteban
-# /backend/ @esteban-handle
+# /apps/backend/ @esteban-handle
 # /packages/api-contract/ @esteban-handle
 
 # Daniel - frontend apps, shared UI, and system tests

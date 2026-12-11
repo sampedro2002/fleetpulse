@@ -37,10 +37,10 @@ SHA=$(git rev-parse --short HEAD)
 podman build -f apps/web/Dockerfile -t "$IMAGE_REPO:fleet-app-qa-$SHA" .
 podman push "$IMAGE_REPO:fleet-app-qa-$SHA"
 
-podman build -f backend/services/core-api/Dockerfile -t "$IMAGE_REPO:core-api-qa-$SHA" .
+podman build -f apps/backend/Dockerfile --build-arg SERVICE=core-api -t "$IMAGE_REPO:core-api-qa-$SHA" .
 podman push "$IMAGE_REPO:core-api-qa-$SHA"
 
-podman build -f backend/services/api-gateway/Dockerfile -t "$IMAGE_REPO:api-gateway-qa-$SHA" .
+podman build -f apps/backend/Dockerfile --build-arg SERVICE=api-gateway -t "$IMAGE_REPO:api-gateway-qa-$SHA" .
 podman push "$IMAGE_REPO:api-gateway-qa-$SHA"
 ```
 

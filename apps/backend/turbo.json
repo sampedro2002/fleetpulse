@@ -3,11 +3,11 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "!**/build/**", "!.gradle/**", "../packages/api-contract/openapi.yaml"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/build/**", "!.gradle/**", "../../packages/api-contract/openapi.yaml"],
       "outputs": ["services/*/build/libs/**", "libs/*/build/libs/**"]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "!**/build/**", "!.gradle/**", "../packages/api-contract/openapi.yaml"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/build/**", "!.gradle/**", "../../packages/api-contract/openapi.yaml"],
       "outputs": ["services/*/build/test-results/**", "libs/*/build/test-results/**"]
     }
   }

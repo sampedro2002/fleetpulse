@@ -51,7 +51,7 @@ public final class FleetPulseContainers {
 
     /**
      * Gradle passes the absolute path in the system property fleetpulse.schema-sql (see
-     * core-api/build.gradle.kts). The fallback is the path from backend/services/core-api, which is
+     * core-api/build.gradle.kts). The fallback is the path from apps/backend/services/core-api, which is
      * the working directory when an IDE runs the test.
      */
     static Path schemaSql() {

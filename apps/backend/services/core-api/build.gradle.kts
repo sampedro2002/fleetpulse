@@ -41,10 +41,10 @@ dependencies {
 
 // FTW-55: the Testcontainers PostgreSQL starts with the real schema of infra/db/postgres.
 tasks.test {
-    val schema = rootDir.resolve("../infra/db/postgres/schema.sql")
+    val schema = rootDir.resolve("../../infra/db/postgres/schema.sql")
     inputs.file(schema).withPropertyName("postgresSchema")
     systemProperty("fleetpulse.schema-sql", schema.absolutePath)
-    val realm = rootDir.resolve("../infra/keycloak/realm-fleetpulse.json")
+    val realm = rootDir.resolve("../../infra/keycloak/realm-fleetpulse.json")
     inputs.file(realm).withPropertyName("keycloakRealm")
     systemProperty("fleetpulse.realm-file", realm.absolutePath)
     systemProperty("fleetpulse.websocket.redis-forwarding", "false")
@@ -52,7 +52,7 @@ tasks.test {
 
 openApiGenerate {
     generatorName.set("spring")
-    inputSpec.set("$rootDir/../packages/api-contract/openapi.yaml")
+    inputSpec.set("$rootDir/../../packages/api-contract/openapi.yaml")
     outputDir.set(layout.buildDirectory.dir("generated/openapi"))
     apiPackage.set("com.fleetpulse.coreapi.adapters.in.web.api")
     modelPackage.set("com.fleetpulse.coreapi.adapters.in.web.api.model")

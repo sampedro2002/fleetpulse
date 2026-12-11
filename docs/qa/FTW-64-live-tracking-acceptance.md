@@ -26,8 +26,8 @@
 ## Pre-QA Codebase Readiness Notes (Observed on `origin/dev`)
 
 Before scheduling the QA session, note the following gaps observed during preparation:
-- `backend/services/gps-gateway`: `LogPositionPublisher` currently logs received positions only (`FTW-59` is required to write `vehicle:{id}:state` to Redis and publish to Redis pub/sub / MongoDB).
-- `backend/services/gps-gateway`: `OsmandController` currently parses `id`, `lat`, `lon`, `timestamp`, `speed`, and `bearing`; SOS and engine-on (`ignition`) cannot be simulated until the backend supports them.
+- `apps/backend/services/gps-gateway`: `LogPositionPublisher` currently logs received positions only (`FTW-59` is required to write `vehicle:{id}:state` to Redis and publish to Redis pub/sub / MongoDB).
+- `apps/backend/services/gps-gateway`: `OsmandController` currently parses `id`, `lat`, `lon`, `timestamp`, `speed`, and `bearing`; SOS and engine-on (`ignition`) cannot be simulated until the backend supports them.
 - `apps/web` and `apps/customer`: `fleet` currently renders `VehicleListView` (no live map component yet) and `customer` is a placeholder screen (`FTW-61` and `FTW-62` frontend implementations must be merged to `test` before QA acceptance can pass).
 
 ## QA -> PROD Gate Checklist

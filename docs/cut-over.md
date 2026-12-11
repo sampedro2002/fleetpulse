@@ -51,10 +51,10 @@ Agents have no Jira access: create these issues and fill in the Jira keys and
 owners. Dev source paths are as on `origin/dev`.
 
 | Migration | Jira issue | Dev source path | Owner |
-| assistant | | `backend/services/assistant/` | agy |
+| assistant | | `apps/backend/services/assistant/` | agy |
 | cms | | `apps/cms/` | agy |
-| core-api REST adapters + security (FTW-140/FTW-141/FTW-144 gate) | | `backend/services/core-api/`, `packages/api-contract/` | Daniel / Esteban |
-| api-gateway (FTW-147) | | `backend/services/api-gateway/` | agy |
+| core-api REST adapters + security (FTW-140/FTW-141/FTW-144 gate) | | `apps/backend/services/core-api/`, `packages/api-contract/` | Daniel / Esteban |
+| api-gateway (FTW-147) | | `apps/backend/services/api-gateway/` | agy |
 | landing | | `apps/landing/` | |
 | Tauri / Android | | `apps/web/src-tauri`, `docs/spikes/ftw-25/react-tauri/` | |
 | Terraform / deploy | | `infra/terraform/`, `.github/workflows/deploy.yml`, `release-apps.yml` | |

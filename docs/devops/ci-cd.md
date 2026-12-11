@@ -87,7 +87,7 @@ Branch model (6.1): every feature branch is cut from `dev`
 
 `deploy.yml` builds one image per **Dockerfile found in the repo**:
 
-- `backend/services/*/Dockerfile` → `<DOCKERHUB_USERNAME>/fleetpulsebackend`
+- `apps/backend/services/*` (via `apps/backend/Dockerfile`, `SERVICE=<service>`) → `<DOCKERHUB_USERNAME>/fleetpulsebackend`
 - `frontend/apps/*/Dockerfile` → `<DOCKERHUB_USERNAME>/fleetpulsefrontend`
 
 ```
@@ -107,10 +107,10 @@ Backend Dockerfiles live next to each service:
 
 | Service | File | Port (4.2) |
 | --- | --- | --- |
-| `core-api` | `backend/services/core-api/Dockerfile` | 8081 |
-| `gps-gateway` | `backend/services/gps-gateway/Dockerfile` | 8080, TCP 5001 |
-| `api-gateway` | `backend/services/api-gateway/Dockerfile` | 8080 |
-| `assistant` | `backend/services/assistant/Dockerfile` | 8080 |
+| `core-api` | `apps/backend/Dockerfile` (`SERVICE=core-api`) | 8081 |
+| `gps-gateway` | `apps/backend/Dockerfile` (`SERVICE=gps-gateway`) | 8080, TCP 5001 |
+| `api-gateway` | `apps/backend/Dockerfile` (`SERVICE=api-gateway`) | 8080 |
+| `assistant` | `apps/backend/Dockerfile` (`SERVICE=assistant`) | 8080 |
 
 All four are multi-stage (Temurin 21 JDK → Temurin 21 JRE), copy only the
 `*-SNAPSHOT.jar` (so the `-plain.jar` never lands in the image) and run as the

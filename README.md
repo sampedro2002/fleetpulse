@@ -29,7 +29,7 @@ the backend first (Gradle wrapper) if you want the health check to show `UP`.
 - `packages/api-contract` — OpenAPI contract (`openapi.yaml`) + generated TS types
 - `packages/eslint-config` — shared ESLint config
 - `packages/typescript-config` — shared TypeScript config
-- `backend` — Gradle / Spring Boot 4 services (`services/core-api`, `libs/web-security`)
+- `apps/backend` — Gradle / Spring Boot 4 services (`services/core-api`, `libs/web-security`)
 - `specs` — empty spec placeholders, filled in as endpoints are added
 - Full layout rationale: [docs/adr/ADR-030-repository-layout.md](docs/adr/ADR-030-repository-layout.md)
 

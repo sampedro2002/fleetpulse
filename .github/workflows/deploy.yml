@@ -6,7 +6,7 @@
 #
 # Two jobs:
 #   1. discover     - lists every image to publish: backend Spring services
-#                     (`backend/services/*`, built via `backend/Dockerfile` with
+#                     (`apps/backend/services/*`, built via `apps/backend/Dockerfile` with
 #                     `SERVICE=<svc>`, published to <user>/fleetpulsebackend),
 #                     `apps/cms/Dockerfile` (published to <user>/fleetpulsebackend),
 #                     and front-end apps (`apps/*/Dockerfile`, published to
@@ -84,23 +84,24 @@ jobs:
             entry="{\"name\":\"$1\",\"dockerfile\":\"$2\",\"repo\":\"$3\",\"build_args\":\"$4\",\"dir\":\"$5\"}"
             entries="${entries:+$entries,}$entry"
           }
-          for svc_dir in backend/services/*; do
+          for svc_dir in apps/backend/services/*; do
             [ -f "$svc_dir/build.gradle.kts" ] || continue
             svc=$(basename "$svc_dir")
-            add_entry "$svc" "backend/Dockerfile" fleetpulsebackend "SERVICE=$svc" "$svc_dir"
+            add_entry "$svc" "apps/backend/Dockerfile" fleetpulsebackend "SERVICE=$svc" "$svc_dir"
           done
           for dockerfile in apps/*/Dockerfile; do
             [ -f "$dockerfile" ] || continue
             app_dir=$(dirname "$dockerfile")
             app=$(basename "$app_dir")
             case "$app" in
+              backend) continue ;;
               cms) add_entry "cms" "$dockerfile" fleetpulsebackend "" "$app_dir" ;;
               web) add_entry "fleet-app" "$dockerfile" fleetpulsefrontend "" "$app_dir" ;;
               *)   add_entry "${app}-app" "$dockerfile" fleetpulsefrontend "" "$app_dir" ;;
             esac
           done
           if [ -z "$entries" ]; then
-            echo "::error::No backend/services/*/build.gradle.kts or apps/*/Dockerfile found; nothing to publish."
+            echo "::error::No apps/backend/services/*/build.gradle.kts or apps/*/Dockerfile found; nothing to publish."
             exit 1
           fi
           services="[${entries}]"
@@ -179,8 +180,8 @@ jobs:
             exit 0
           fi
           case "$SVC_DIR" in
-            apps/*) watch_paths=("$SVC_DIR" "packages" "package.json" "pnpm-lock.yaml" "pnpm-workspace.yaml" "turbo.json" ".github/workflows/deploy.yml") ;;
-            *)      watch_paths=("$SVC_DIR" "backend/libs" "packages/api-contract" "backend/build-logic" "backend/gradle" "backend/settings.gradle.kts" "backend/build.gradle.kts" "backend/Dockerfile" ".github/workflows/deploy.yml") ;;
+            apps/backend/*) watch_paths=("$SVC_DIR" "apps/backend/libs" "packages/api-contract" "apps/backend/build-logic" "apps/backend/gradle" "apps/backend/settings.gradle.kts" "apps/backend/build.gradle.kts" "apps/backend/Dockerfile" ".github/workflows/deploy.yml") ;;
+            apps/*)         watch_paths=("$SVC_DIR" "packages" "package.json" "pnpm-lock.yaml" "pnpm-workspace.yaml" "turbo.json" ".github/workflows/deploy.yml") ;;
           esac
           if git diff --quiet "$BEFORE" "$SHA" -- "${watch_paths[@]}"; then
             echo "No changes in ${watch_paths[*]}; skipping build so running container stays untouched."

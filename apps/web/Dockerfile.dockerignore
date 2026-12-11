@@ -27,6 +27,6 @@ apps/web/src-tauri
 .git
 .env
 .env.*
-backend
+apps/backend
 spikes
 docs

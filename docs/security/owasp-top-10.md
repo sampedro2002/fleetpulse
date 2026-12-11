@@ -52,10 +52,10 @@ What the code on `dev` already shows for each control. **Done** = present in the
 
 | Risk | Status | Evidence in the repository | Still missing (task) |
 | --- | --- | --- | --- |
-| A01 | Partial | The gateway validates the Keycloak JWT (`backend/services/api-gateway/.../config/SecurityConfig.java`, OAuth2 Resource Server); roles defined in `infra/keycloak/realm-fleetpulse.json` | `@PreAuthorize` and permission tests in the Core API (FTW-94); expiring links (FTW-73) |
+| A01 | Partial | The gateway validates the Keycloak JWT (`apps/backend/services/api-gateway/.../config/SecurityConfig.java`, OAuth2 Resource Server); roles defined in `infra/keycloak/realm-fleetpulse.json` | `@PreAuthorize` and permission tests in the Core API (FTW-94); expiring links (FTW-73) |
 | A02 | Partial | HSTS in `SecurityHeadersWebFilter.java` and `infra/Caddyfile`; secrets read from AWS Secrets Manager in `infra/terraform/modules/compute`; `.env.example` holds no real secrets | Cloudflare TLS and WAF (FTW-49); Stripe Checkout (FTW-77) |
 | A03 | Partial | No request validation yet. The passive ZAP baseline in `.github/workflows/security.yml` reports injection and header findings on the QA site (FTW-101) | Bean Validation and tests (FTW-55); GraphQL endpoint (FTW-44); ZAP active scan |
-| A04 | Partial | Engine stop safety rules in `backend/services/core-api/.../commands/domain/SafeParkedPolicy.java` (FTW-87); SDD specs in `docs/specs/` | Acceptance tests (FTW-97) |
+| A04 | Partial | Engine stop safety rules in `apps/backend/services/core-api/.../commands/domain/SafeParkedPolicy.java` (FTW-87); SDD specs in `docs/specs/` | Acceptance tests (FTW-97) |
 | A05 | Partial | `SecurityHeadersWebFilter.java` sets CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and removes `Server`; `infra/Caddyfile` sends the same headers plus the page CSP to the landing and `/app/*`; CORS per environment in `application.yml`, `infra/compose.qa.yaml` and `infra/compose.prod.yaml` | CORS in the Core API (FTW-56); the ZAP baseline runs but is report-only (FTW-101) |
 | A06 | Partial | `security.yml` runs OWASP Dependency-Check (HTML + SARIF, CVSS >= 9 blocks) and `pnpm audit --audit-level=high` (report only) on PRs, weekly and on demand; `pnpm install --frozen-lockfile` and Gradle build in `.github/workflows/ci.yml` | Trivy image scan (FTW-47); raise the thresholds and make the jobs required once the backlog is clean (FTW-101) |
 | A07 | Done (config) | `realm-fleetpulse.json`: `bruteForceProtected`, `failureFactor: 5`, password policy `length(8)` + `passwordHistory(3)`, `accessTokenLifespan: 300`, `revokeRefreshToken: true`, PKCE `S256` | Lockout test in QA; Resource Server in the Core API (FTW-56) |
@@ -72,7 +72,7 @@ What the code on `dev` already shows for each control. **Done** = present in the
 | The security scans are report-only (`failBuildOnCVSS = 9`, `pnpm audit` non-blocking, `fail_action: false`) | Clean the current advisories, then lower the threshold, make `pnpm audit` blocking and turn `fail_action` on (FTW-101) | Bruno |
 | No Trivy scan of the published images | Add it to FTW-47 or the `deploy.yml` follow-up | Bruno |
 | The GPS103 TCP channel (port 5001) is not encrypted (7.1) | Keep the compensating controls: restricted ingress, registered devices, rate limit (FTW-98), field test (FTW-99) | Bruno, Esteban |
-| FTW-50 says `apps/gateway`; the repository uses `backend/services/api-gateway` | Update the path in FTW-50 | Bruno |
+| FTW-50 says `apps/gateway`; the repository uses `apps/backend/services/api-gateway` | Update the path in FTW-50 | Bruno |
 
 ## 5. How to use it in a PR
 

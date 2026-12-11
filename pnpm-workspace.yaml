@@ -1,7 +1,6 @@
 packages:
   - "apps/*"
   - "packages/*"
-  - "backend"
 allowBuilds:
   '@swc/core': true
   better-sqlite3: true
