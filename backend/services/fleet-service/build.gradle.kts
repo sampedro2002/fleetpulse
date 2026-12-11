@@ -4,7 +4,6 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":libs:common"))
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
