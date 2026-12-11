@@ -14,7 +14,6 @@ const expected = {
   plans: 3,
   'gps-options': 3,
   faqs: 3,
-  'blog-posts': 1,
   'legal-pages': 2,
 };
 
@@ -38,8 +37,8 @@ for (const single of ['site-setting', 'hero', 'landing-page']) {
 }
 
 for (const [plural, count] of Object.entries(expected)) {
-  // blog-posts and legal-pages have no "order" field.
-  const query = ['blog-posts', 'legal-pages'].includes(plural) ? '' : '?sort=order:asc';
+  // legal-pages has no "order" field.
+  const query = plural === 'legal-pages' ? '' : '?sort=order:asc';
   const { status, body } = await getJson(`${baseUrl}/api/${plural}${query}`);
   const total = body?.meta?.pagination?.total;
   check(status === 200 && total >= count, `GET /api/${plural} returns at least ${count} entries (got ${total ?? status})`);

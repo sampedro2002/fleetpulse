@@ -13,7 +13,6 @@ const COLLECTION_TYPES = [
   'plan',
   'gps-option',
   'faq',
-  'blog-post',
   'legal-page',
 ];
 
@@ -38,10 +37,14 @@ async function grantPublicRead(strapi) {
 }
 
 // Loads data/seed.json only when the CMS is empty, so it never overwrites
-// what an editor changed in QA or PROD.
+// what an editor changed in QA or PROD. Both singles must be empty: if only one
+// is, an editor already started from scratch and seeding would duplicate content.
 async function seedIfEmpty(strapi) {
-  const heroCount = await strapi.documents('api::hero.hero').count();
-  if (heroCount > 0) return;
+  const [siteSettingCount, heroCount] = await Promise.all([
+    strapi.documents('api::site-setting.site-setting').count(),
+    strapi.documents('api::hero.hero').count(),
+  ]);
+  if (siteSettingCount > 0 || heroCount > 0) return;
 
   for (const [type, data] of Object.entries(seed.single)) {
     await strapi.documents(`api::${type}.${type}`).create({ data });
