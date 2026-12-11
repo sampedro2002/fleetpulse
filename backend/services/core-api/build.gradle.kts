@@ -17,8 +17,8 @@ openApiGenerate {
     generatorName.set("spring")
     inputSpec.set("$rootDir/../packages/api-contract/openapi.yaml")
     outputDir.set(layout.buildDirectory.dir("generated/openapi"))
-    apiPackage.set("com.fleetpulse.fleet.api")
-    modelPackage.set("com.fleetpulse.fleet.api.model")
+    apiPackage.set("com.fleetpulse.coreapi.adapters.in.web.api")
+    modelPackage.set("com.fleetpulse.coreapi.adapters.in.web.api.model")
     configOptions.set(
         mapOf(
             "interfaceOnly" to "true",

@@ -1,8 +1,8 @@
-package com.fleetpulse.fleet;
+package com.fleetpulse.coreapi;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fleetpulse.fleet.api.model.Health;
+import com.fleetpulse.coreapi.adapters.in.web.api.model.Health;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;

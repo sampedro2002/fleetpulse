@@ -1,0 +1,15 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: core-api
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
