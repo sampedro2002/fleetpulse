@@ -22,7 +22,7 @@ history; `git diff --stat origin/refactor origin/dev` lists 730 files
 (`docs/adr`, `docs/devops`, `docs/security`, `docs/specs`, `docs/spikes`),
 `core-api`, `api-gateway`, `gps-gateway`, `web-security`, `assistant`, `cms`,
 the frontend apps (`apps/fleet`, `apps/landing`, `apps/customer`),
-`frontend/packages/ui`, `infra/`, `terraform/`, the Gradle root and the
+`packages/ui`, `infra/`, `terraform/`, the Gradle root and the
 lockfile. Those are next-sprint migrations (section 3), not part of this
 sprint's cut-over.
 
@@ -52,11 +52,11 @@ owners. Dev source paths are as on `origin/dev`.
 
 | Migration | Jira issue | Dev source path | Owner |
 | assistant | | `backend/services/assistant/` | agy |
-| cms | | `backend/services/cms/` | agy |
-| core-api REST adapters + security (FTW-140/FTW-141/FTW-144 gate) | | `backend/services/core-api/`, `contracts/openapi/` | Daniel / Esteban |
+| cms | | `apps/cms/` | agy |
+| core-api REST adapters + security (FTW-140/FTW-141/FTW-144 gate) | | `backend/services/core-api/`, `packages/api-contract/` | Daniel / Esteban |
 | api-gateway (FTW-147) | | `backend/services/api-gateway/` | agy |
-| landing | | `frontend/apps/landing/` | |
-| Tauri / Android | | `frontend/apps/fleet/src-tauri`, `docs/spikes/ftw-25/react-tauri/` | |
+| landing | | `apps/landing/` | |
+| Tauri / Android | | `apps/web/src-tauri`, `docs/spikes/ftw-25/react-tauri/` | |
 | Terraform / deploy | | `infra/terraform/`, `.github/workflows/deploy.yml`, `release-apps.yml` | |
 | ZAP baseline | | `.github/workflows/security.yml` (zap-baseline, `.zap/rules.tsv`) | |
 | SonarCloud quality gate + coverage upload | | `.github/workflows/ci.yml` (sonarqube job), `docs/devops/sonarqube.md` | |
