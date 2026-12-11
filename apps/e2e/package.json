@@ -3,10 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "test": "echo \"No E2E tests configured yet\""
+    "test": "playwright test",
+    "test:api": "pnpm dlx newman run apps/e2e/postman/fleetpulse.postman_collection.json -e apps/e2e/postman/environments/local.postman_environment.json --folder \"Public\"",
+    "simulate": "node apps/e2e/gps-simulator/simulate.mjs"
   },
   "devDependencies": {
     "@fleetpulse/typescript-config": "workspace:*",
+    "@playwright/test": "^1.65.2",
     "typescript": "7.0.2"
   }
 }

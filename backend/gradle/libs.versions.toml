@@ -2,7 +2,7 @@
 java = "21"
 spring-boot = "4.2.0"
 spring-dependency-management = "1.1.7"
-spring-cloud = "2025.1.5"
+spring-cloud = "2026.0.0"
 archunit = "1.5.1"
 sentry = "8.67.0"
 openapi-generator = "7.28.0"
