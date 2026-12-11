@@ -155,7 +155,7 @@ After the first build you can see the crate versions with
    $env:SPRING_DATA_REDIS_HOST="localhost"
    $env:KEYCLOAK_ISSUER_URI="http://localhost:8080/realms/fleetpulse"
    $env:CORS_ALLOWED_ORIGINS="http://localhost:5173,http://tauri.localhost,http://localhost:1420"
-   .\gradlew.bat :backend:services:core-api:bootRun
+   .\apps\backend\gradlew.bat -p apps\backend :services:core-api:bootRun
    ```
 
    Expected: `Tomcat started on port 8083`.
