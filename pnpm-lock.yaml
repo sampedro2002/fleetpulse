@@ -26,21 +26,18 @@ importers:
 
   apps/customer:
     dependencies:
+      '@fleetpulse/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
       '@fleetpulse/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      leaflet:
-        specifier: ^1.9.4
-        version: 1.9.4
       react:
         specifier: 19.2.8
         version: 19.2.8
       react-dom:
         specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
-      react-leaflet:
-        specifier: ^4.2.1
-        version: 4.2.1(leaflet@1.9.4)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
     devDependencies:
       '@fleetpulse/eslint-config':
         specifier: workspace:*
@@ -54,9 +51,6 @@ importers:
       '@testing-library/react':
         specifier: ^16.3.0
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.2.5(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@types/leaflet':
-        specifier: ^1.9.23
-        version: 1.9.23
       '@types/react':
         specifier: 19.2.18
         version: 19.2.18
@@ -66,9 +60,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^4.3.4
         version: 4.7.0(supports-color@10.2.2)(vite@6.4.6(@types/node@26.4.1)(jiti@2.7.0))
-      '@vitest/coverage-v8':
-        specifier: ^3.2.7
-        version: 3.2.7(supports-color@10.2.2)(vitest@3.2.7(@types/node@26.4.1)(jiti@2.7.0)(jsdom@25.0.1(supports-color@10.2.2))(supports-color@10.2.2))
       eslint:
         specifier: 10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
