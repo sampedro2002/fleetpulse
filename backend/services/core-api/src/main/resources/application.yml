@@ -13,3 +13,11 @@ management:
   endpoint:
     health:
       show-details: never
+
+fleetpulse:
+  # Keycloak Admin REST API used to create drivers and vehicle owners (FTW-117).
+  keycloak:
+    admin-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8080}
+    realm: fleetpulse
+    client-id: fleetpulse-backend
+    client-secret: ${KEYCLOAK_BACKEND_SECRET:}
