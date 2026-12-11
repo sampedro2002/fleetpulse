@@ -10,7 +10,7 @@
     "./openapi.yaml": "./openapi.yaml"
   },
   "scripts": {
-    "build": "openapi-typescript openapi.yaml -o src/generated/openapi.d.ts",
+    "build": "redocly bundle openapi.yaml -o src/generated/openapi.bundled.yaml && openapi-typescript src/generated/openapi.bundled.yaml -o src/generated/openapi.d.ts",
     "lint": "redocly lint openapi.yaml"
   },
   "devDependencies": {
