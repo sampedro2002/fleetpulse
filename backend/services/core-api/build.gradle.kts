@@ -8,6 +8,7 @@ plugins {
 extra["mongodb.version"] = "5.15.0"
 
 dependencies {
+    implementation(project(":libs:web-security"))
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
@@ -15,10 +16,12 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     // shortcut: no Mongo adapter yet, only the health check; route history (Sprint 4) uses it.
     implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.security:spring-security-test")
     // FTW-57: hexagonal layer rules; the JPA API is only for the broken-on-purpose fixture.
     testImplementation(libs.archunit.junit5)
     testImplementation("jakarta.persistence:jakarta.persistence-api")
