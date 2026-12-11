@@ -1,22 +1,36 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { StatusBadge, type Status } from "@fleetpulse/ui";
-import { api } from "./api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthProvider } from "react-oidc-context";
+import { ErrorBoundary } from "@sentry/react";
+import "@fleetpulse/ui/styles.css";
+import "./app.css";
+import { App } from "./App";
+import { oidcConfig } from "./auth/oidcConfig";
+import { loadConfig } from "./config/runtimeConfig";
+import { initSentry } from "./observability/sentry";
+import { setApiBaseUrl } from "./services/apiClient";
 
-function App() {
-  const [status, setStatus] = useState<Status | null>(null);
-  useEffect(() => {
-    api.GET("/actuator/health").then(({ data }) => {
-      if (data) setStatus(data.status as Status);
-    });
-  }, []);
-  return (
+async function start() {
+  // The URLs of each environment are read before the first render.
+  const config = await loadConfig();
+  setApiBaseUrl(config.apiBaseUrl);
+  initSentry(config);
+
+  const queryClient = new QueryClient();
+
+  createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <main>
-        <StatusBadge status={status ?? "no-data"} />
-      </main>
-    </StrictMode>
+      {/* Reports render errors to Sentry; a no-op when Sentry is off. */}
+      <ErrorBoundary fallback={<p role="alert">Something went wrong. Reload the page to try again.</p>}>
+        <AuthProvider {...oidcConfig(config, window.location.origin, import.meta.env.BASE_URL)}>
+          <QueryClientProvider client={queryClient}>
+            <App />
+          </QueryClientProvider>
+        </AuthProvider>
+      </ErrorBoundary>
+    </StrictMode>,
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+void start();
