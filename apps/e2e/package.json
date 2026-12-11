@@ -3,10 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "test": "echo \"No E2E tests configured yet\""
+    "test": "playwright test"
   },
   "devDependencies": {
     "@fleetpulse/typescript-config": "workspace:*",
+    "@playwright/test": "^1.65.2",
     "typescript": "7.0.2"
   }
 }
