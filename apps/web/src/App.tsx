@@ -3,6 +3,7 @@ import { LoginView } from "./auth/LoginView";
 import { useSession } from "./auth/useSession";
 import { AppShell, TopBar, type Page } from "./shell/AppShell";
 import { LiveMapView } from "./features/map/LiveMapView";
+import { useLivePositions } from "./features/map/useLivePositions";
 import { VehicleListView } from "./features/vehicles/VehicleListView";
 import { useVehicleList } from "./features/vehicles/useVehicleList";
 

@@ -59,7 +59,7 @@ describe("useLivePositions", () => {
     const message = { vehicleId: ID, time: "2026-12-10T10:05:00Z", lat: -0.22, lng: -78.49, speed: 40, online: true };
     act(() => stomp.listeners.get(`/topic/vehicle.${ID}.position`)!({ body: JSON.stringify(message) }));
 
-    expect(queryClient.getQueryData<Vehicle[]>(["vehicles"])?.[0].live).toEqual({
+    expect(queryClient.getQueryData<Vehicle[]>(["vehicles"])?.[0]?.live).toEqual({
       lat: -0.22,
       lon: -78.49,
       speed: 40,
