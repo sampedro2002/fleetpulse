@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.openapi.generator)
 }
 
+springBoot {
+    mainClass.set("com.fleetpulse.coreapi.CoreApiApplication")
+}
+
 // Spring Boot 4.2.0 still manages the MongoDB driver at 5.13.0, which has CVE-2026-129932
 // (FTW-101), fixed in 5.15.0. Remove this override once the Boot BOM ships >= 5.15.0.
 extra["mongodb.version"] = "5.15.0"
