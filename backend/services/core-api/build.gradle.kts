@@ -10,6 +10,9 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    // FTW-57: hexagonal layer rules; the JPA API is only for the broken-on-purpose fixture.
+    testImplementation(libs.archunit.junit5)
+    testImplementation("jakarta.persistence:jakarta.persistence-api")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
