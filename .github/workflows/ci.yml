@@ -63,11 +63,13 @@ jobs:
           restore-keys: |
             turbo-${{ runner.os }}-
 
+      - name: Install Playwright Chromium
+        run: pnpm --filter @fleetpulse/e2e exec playwright install --with-deps chromium
+
       # shortcut: SonarCloud quality-gate job, re-enable at cut-over so the
       # refactor branch does not pollute the dev quality gate (the JaCoCo XML
       # from FTW-139 is ready for it).
       # shortcut: coverage upload, re-enable together with SonarCloud at cut-over.
-      # shortcut: Playwright e2e step, re-enable when FTW-150 lands the e2e specs.
       # shortcut: JaCoCo artifact upload, re-enable when a consumer (SonarCloud)
       # exists at cut-over.
 
