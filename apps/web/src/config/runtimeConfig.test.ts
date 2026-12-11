@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveConfig } from "./runtimeConfig";
+import { loadConfig, resolveConfig } from "./runtimeConfig";
 
 const ORIGIN = "https://qa.fleetpulse.example.com";
 
@@ -53,5 +53,30 @@ describe("resolveConfig", () => {
   it("removes a trailing slash from the URLs", () => {
     const config = resolveConfig({ apiBaseUrl: "https://x.example.com/api/" }, {}, ORIGIN);
     expect(config.apiBaseUrl).toBe("https://x.example.com/api");
+  });
+});
+
+describe("loadConfig", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("reads config.json over the defaults", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ keycloakRealm: "qa" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const config = await loadConfig();
+    expect(fetchMock).toHaveBeenCalledWith("/app/config.json", { cache: "no-store" });
+    expect(config.keycloakRealm).toBe("qa");
+  });
+
+  it.each([
+    ["the file is missing", () => Promise.resolve(new Response("", { status: 404 }))],
+    ["the file is not an object", () => Promise.resolve(Response.json([1]))],
+    ["the request fails", () => Promise.reject(new Error("offline"))],
+  ])("uses the defaults when %s", async (_case, response) => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", vi.fn(response));
+    expect((await loadConfig()).keycloakRealm).toBe("fleetpulse");
   });
 });
