@@ -20,7 +20,6 @@ project: it has its own `package.json` and its own `Dockerfile`.
 | `plan` | Collection | Personal, Fleet and Business with price and features | `GET /api/plans` |
 | `gps-option` | Collection | Use my phone, buy the GPS, rent the GPS | `GET /api/gps-options` |
 | `faq` | Collection | Questions and answers | `GET /api/faqs` |
-| `blog-post` | Collection (draft and publish) | Blog articles | `GET /api/blog-posts` |
 | `legal-page` | Collection | Privacy policy and terms of use (draft texts, the PO must review them) | `GET /api/legal-pages` |
 
 Shared components: `shared.link` (label, url), `shared.text-item` (text), `shared.section-header`
@@ -40,10 +39,11 @@ The **public role can only read** (`find`, `findOne`); this is set on every star
 Requirements: Node.js 22 or 24.
 
 ```bash
+# from the repository root (the CMS is a pnpm workspace package)
+pnpm install --filter @fleetpulse/cms...
 cd apps/cms
 cp .env.example .env      # then change the secrets
-npm install
-npm run develop           # admin panel at http://localhost:1337/admin
+pnpm develop              # admin panel at http://localhost:1337/admin
 ```
 
 The first time, the admin panel asks you to create the first admin user. With `CMS_SEED=true`
@@ -58,7 +58,7 @@ writes the change to `src/api/` and it goes into the next commit.
 With the CMS running:
 
 ```bash
-npm run smoke                                   # against http://localhost:1337
+pnpm run smoke                                  # against http://localhost:1337
 node scripts/smoke.mjs http://localhost:1337 http://localhost:1338
 ```
 
@@ -87,3 +87,29 @@ Service `cms` in `infra/compose.qa.yaml` and `infra/compose.prod.yaml` (profile 
 
 Because each environment has its own instance, database and admin users, a change in the QA
 CMS never changes PROD.
+
+### Database TLS (RDS)
+
+In QA and PROD the CMS uses PostgreSQL with TLS: `DATABASE_SSL=true` and, by default,
+`DATABASE_SSL_REJECT_UNAUTHORIZED=true`. The RDS certificate is signed by the AWS RDS CA,
+which is **not** in the Node.js trust store, so pass the CA bundle in `DATABASE_SSL_CA`:
+
+- as a path to the CA file mounted in the container, e.g.
+  `DATABASE_SSL_CA=/etc/ssl/certs/rds-global-bundle.pem`, or
+- as the PEM content itself (with `\n` between lines), for example from an
+  `infra/.env` secret.
+
+Download the global bundle (or the one for the RDS region, e.g. `eu-west-1`):
+
+```bash
+curl -o global-bundle.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+# region-specific:
+# curl -o eu-west-1-bundle.pem https://truststore.pki.rds.amazonaws.com/eu-west-1/eu-west-1-bundle.pem
+```
+
+See the AWS guide *Using SSL/TLS to encrypt a connection to a DB instance*
+(<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html>).
+
+Only for a quick test against an RDS instance without the CA file, set
+`DATABASE_SSL_REJECT_UNAUTHORIZED=false`; do not use it in QA or PROD, because it accepts
+any certificate and loses the protection against a man-in-the-middle.
