@@ -2,6 +2,8 @@ package com.fleetpulse.coreapi.support;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
@@ -20,6 +22,14 @@ public final class FleetPulseContainers {
             .parse("pgvector/pgvector:0.8.7-pg16")
             .asCompatibleSubstituteFor("postgres");
 
+    /** Same image as the redis service in infra/compose.yaml. */
+    public static final DockerImageName REDIS_IMAGE = DockerImageName.parse("redis:7.4.12-alpine");
+
+    public static final int REDIS_PORT = 6379;
+
+    /** Same image as the mongodb service in infra/compose.yaml. */
+    public static final DockerImageName MONGO_IMAGE = DockerImageName.parse("mongo:8.0.38");
+
     private FleetPulseContainers() {
     }
 
@@ -29,6 +39,14 @@ public final class FleetPulseContainers {
                 .withCopyFileToContainer(
                         MountableFile.forHostPath(schemaSql()),
                         "/docker-entrypoint-initdb.d/10-schema.sql");
+    }
+
+    public static MongoDBContainer mongo() {
+        return new MongoDBContainer(MONGO_IMAGE);
+    }
+
+    public static GenericContainer<?> redis() {
+        return new GenericContainer<>(REDIS_IMAGE).withExposedPorts(REDIS_PORT);
     }
 
     /**

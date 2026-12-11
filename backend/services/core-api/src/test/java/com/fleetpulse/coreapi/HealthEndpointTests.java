@@ -9,7 +9,9 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.RestClient;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// No Redis or MongoDB in this test: their health checks are off, the contract shape is what counts.
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "management.health.redis.enabled=false", "management.health.mongodb.enabled=false"})
 class HealthEndpointTests {
 
     @LocalServerPort

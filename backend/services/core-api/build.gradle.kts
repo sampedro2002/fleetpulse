@@ -3,11 +3,18 @@ plugins {
     alias(libs.plugins.openapi.generator)
 }
 
+// Spring Boot 4.2.0 still manages the MongoDB driver at 5.13.0, which has CVE-2026-129932
+// (FTW-101), fixed in 5.15.0. Remove this override once the Boot BOM ships >= 5.15.0.
+extra["mongodb.version"] = "5.15.0"
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    // shortcut: no Mongo adapter yet, only the health check; route history (Sprint 4) uses it.
+    implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
@@ -19,6 +26,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-mongodb")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testRuntimeOnly("com.h2database:h2")
 }
