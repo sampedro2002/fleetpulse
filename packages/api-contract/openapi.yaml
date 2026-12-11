@@ -1,14 +1,37 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
   title: FleetPulse API
   version: 0.1.0
+  description: |-
+    REST contract of FleetPulse (FTW-16, Confluence 4.6). Every call enters through the API
+    gateway (ADR-015). Protected paths use `/api/v1`; the public tracking and OsmAnd paths and
+    the assistant keep the gateway routes without `/v1`.
+    Errors always use the `Error` format (`code`, `message`, `details`).
+    `x-roles` lists the Keycloak roles allowed to call each operation.
   license:
-    name: UNLICENSED
-    identifier: UNLICENSED
+    name: Proprietary
+    url: https://github.com/sampedro2002/fleetpulse
 servers:
-  - url: http://localhost:8080
-    description: Local fleet-service
+  - url: /api
+    description: API gateway
+security:
+  - bearerAuth: []
+tags:
+  - name: Public
+    description: Plans, sign up, payment webhook and customer tracking links (no JWT)
+  - name: Devices
+    description: Position ingestion from trackers
+  - name: Vehicles
+    description: Vehicles, live state, history, share links, SOS and alerts
+  - name: Account
+    description: Subscription and users of the account
+  - name: Trips
+    description: Trips, saved routes and customers
+  - name: system
+    description: Operational endpoints
+
 paths:
+  # Operational: service health (used by fleet-service and apps/web)
   /actuator/health:
     get:
       operationId: getHealth
@@ -16,17 +39,103 @@ paths:
       tags: [system]
       security: []
       responses:
-        "200":
+        '200':
           description: Service is up
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Health"
-tags:
-  - name: system
-    description: Operational endpoints
+                $ref: '#/components/schemas/Health'
+
+  # Public: plans, sign up, payment webhook and customer tracking links
+  /v1/plans:
+    $ref: paths/public.yaml#/plans
+  /v1/signup:
+    $ref: paths/public.yaml#/signup
+  /v1/webhooks/payments:
+    $ref: paths/public.yaml#/paymentWebhook
+  /public/track/{token}:
+    $ref: paths/public.yaml#/track
+  /public/track/{token}/positions:
+    $ref: paths/public.yaml#/trackPositions
+  /public/track/{token}/route:
+    $ref: paths/public.yaml#/trackRoute
+
+  # Devices: position ingestion
+  /v1/tracker/{imei}/positions:
+    $ref: paths/devices.yaml#/trackerPositions
+  /osmand:
+    $ref: paths/devices.yaml#/osmand
+
+  # Vehicles: CRUD, live state, history, share links, SOS
+  /v1/vehicles:
+    $ref: paths/vehicles.yaml#/vehicles
+  /v1/vehicles/{vehicleId}:
+    $ref: paths/vehicles.yaml#/vehicle
+  /v1/vehicles/{vehicleId}/live:
+    $ref: paths/vehicles.yaml#/live
+  /v1/vehicles/{vehicleId}/history:
+    $ref: paths/vehicles.yaml#/history
+  /v1/vehicles/{vehicleId}/share-links:
+    $ref: paths/vehicles.yaml#/shareLinks
+  /v1/vehicles/{vehicleId}/share-links/{linkId}:
+    $ref: paths/vehicles.yaml#/shareLink
+  /v1/vehicles/{vehicleId}/sos:
+    $ref: paths/vehicles.yaml#/sos
+  /v1/sos/{alertId}/attend:
+    $ref: paths/vehicles.yaml#/sosAttend
+  /v1/alerts:
+    $ref: paths/vehicles.yaml#/alerts
+
+  # Account: subscription and users
+  /v1/account/subscription:
+    $ref: paths/account.yaml#/subscription
+  /v1/users:
+    $ref: paths/account.yaml#/users
+  /v1/users/{userId}:
+    $ref: paths/account.yaml#/user
+  /v1/users/{userId}/reset-password:
+    $ref: paths/account.yaml#/resetPassword
+
+  # Trips, saved routes and customers
+  /v1/trips:
+    $ref: paths/trips.yaml#/trips
+  /v1/trips/{tripId}:
+    $ref: paths/trips.yaml#/trip
+  /v1/trips/{tripId}/end:
+    $ref: paths/trips.yaml#/tripEnd
+  /v1/trips/{tripId}/share:
+    $ref: paths/trips.yaml#/tripShare
+  /v1/routes:
+    $ref: paths/trips.yaml#/routes
+  /v1/routes/{routeId}:
+    $ref: paths/trips.yaml#/route
+  /v1/routes/calculate:
+    $ref: paths/trips.yaml#/routeCalculate
+  /v1/customers:
+    $ref: paths/trips.yaml#/customers
+  /v1/customers/{customerId}:
+    $ref: paths/trips.yaml#/customer
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak access token (realm fleetpulse).
+    trackerToken:
+      type: apiKey
+      in: header
+      name: X-Tracker-Token
+      description: Scoped and revocable token bound to one IMEI (Android tracker).
+    paymentSignature:
+      type: apiKey
+      in: header
+      name: X-Signature
+      description: HMAC signature of the request body sent by the payment gateway.
+
   schemas:
+    # Operational
     Health:
       type: object
       required: [status]
@@ -34,3 +143,239 @@ components:
         status:
           type: string
           example: UP
+
+    # Shared parameters, responses and schemas. Field names follow the ERD
+    # (infra/db/postgres/schema.sql, Confluence 5.1) in camelCase.
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: VEHICLE_NOT_FOUND }
+        message: { type: string }
+        details: { type: object, additionalProperties: true }
+
+    # Account and users
+    PlanCode: { type: string, enum: [PERSONAL, FLEET, BUSINESS] }
+    Plan:
+      type: object
+      properties:
+        code: { $ref: '#/schemas/PlanCode' }
+        monthlyPrice: { type: number }
+        maxVehicles: { type: integer }
+        historyDays: { type: integer, enum: [7, 30, 90] }
+    SignupInput:
+      type: object
+      required: [accountName, plan, adminName, email]
+      properties:
+        accountName: { type: string, maxLength: 150 }
+        plan: { $ref: '#/schemas/PlanCode' }
+        adminName: { type: string, maxLength: 150 }
+        email: { type: string, format: email }
+    SignupResult:
+      type: object
+      properties:
+        accountId: { type: string, format: uuid }
+        checkoutUrl: { type: string, format: uri }
+    PaymentEvent:
+      type: object
+      required: [eventId, accountId, status]
+      properties:
+        eventId: { type: string }
+        accountId: { type: string, format: uuid }
+        status: { type: string, enum: [PAID, FAILED] }
+        amount: { type: number }
+    Subscription:
+      type: object
+      properties:
+        plan: { $ref: '#/schemas/PlanCode' }
+        status: { type: string, enum: [ACTIVE, GRACE, READ_ONLY, CANCELED] }
+        graceUntil: { type: string, format: date-time, nullable: true }
+        maxVehicles: { type: integer }
+        historyDays: { type: integer }
+    SubscriptionUpdate:
+      type: object
+      properties:
+        plan: { $ref: '#/schemas/PlanCode' }
+        cancel: { type: boolean, default: false }
+    Role: { type: string, enum: [ACCOUNT_ADMIN, VEHICLE_OWNER, DRIVER] }
+    UserInput:
+      type: object
+      required: [name, email, role]
+      properties:
+        name: { type: string, maxLength: 150 }
+        email: { type: string, format: email }
+        role: { $ref: '#/schemas/Role' }
+        canStopEngine:
+          type: boolean
+          default: false
+          description: Driver may request an engine stop without approval (US-04 #2). Only for DRIVER.
+        vehicleIds:
+          type: array
+          items: { type: string, format: uuid }
+          description: Vehicles the driver drives or the vehicle owner owns, all of the same account.
+    User:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            temporaryPassword:
+              type: string
+              readOnly: true
+              description: Only in the answer of createUser. Keycloak asks for a new one at the first login.
+        - $ref: '#/schemas/UserInput'
+    TemporaryPassword:
+      type: object
+      required: [temporaryPassword]
+      properties:
+        temporaryPassword: { type: string }
+
+    # Vehicles and positions
+    GpsDevice:
+      type: object
+      required: [imei, type, ownership]
+      properties:
+        imei: { type: string, maxLength: 20 }
+        type: { type: string, enum: [COBAN, PHONE, OSMAND] }
+        ownership: { type: string, enum: [BOUGHT, RENTED, CUSTOMER] }
+        installationStatus: { type: string, enum: [PENDING, INSTALLED], readOnly: true }
+    VehicleInput:
+      type: object
+      required: [plate, model, device]
+      properties:
+        plate: { type: string, maxLength: 20 }
+        model: { type: string, maxLength: 100 }
+        driverId: { type: string, format: uuid, nullable: true }
+        ownerId: { type: string, format: uuid, nullable: true }
+        device: { $ref: '#/schemas/GpsDevice' }
+    Vehicle:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            live: { $ref: '#/schemas/LiveState' }
+        - $ref: '#/schemas/VehicleInput'
+    Position:
+      type: object
+      required: [lat, lon, recordedAt]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lon: { type: number, minimum: -180, maximum: 180 }
+        speed: { type: number, description: km/h }
+        heading: { type: number, minimum: 0, maximum: 360 }
+        recordedAt: { type: string, format: date-time }
+    LiveState:
+      description: Last known state from Redis. In Vehicle, `live` is absent when the device never reported.
+      allOf:
+        - type: object
+          properties:
+            online: { type: boolean }
+        - $ref: '#/schemas/Position'
+    ShareLinkInput:
+      type: object
+      required: [expiresAt]
+      properties:
+        expiresAt: { type: string, format: date-time }
+    ShareLink:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        token: { type: string }
+        kind: { type: string, enum: [TRIP, VEHICLE] }
+        url: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }
+        revoked: { type: boolean }
+    Alert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vehicleId: { type: string, format: uuid }
+        type: { type: string, enum: [SOS, OFF_ROUTE, OVER_SPEED, LOW_BATTERY, NO_SIGNAL, ENGINE_ON] }
+        value: { type: string, nullable: true }
+        startedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+    PublicTrack:
+      type: object
+      properties:
+        kind: { type: string, enum: [TRIP, VEHICLE] }
+        plate: { type: string }
+        tripStatus: { type: string, enum: [ACTIVE, ARRIVED, ENDED], nullable: true }
+        expiresAt: { type: string, format: date-time }
+        live: { $ref: '#/schemas/LiveState' }
+
+    # Trips, routes and customers
+    Place:
+      type: object
+      required: [lat, lon]
+      properties:
+        name: { type: string }
+        lat: { type: number }
+        lon: { type: number }
+    LineString:
+      type: object
+      description: GeoJSON LineString, coordinates as [lon, lat]
+      properties:
+        type: { type: string, enum: [LineString] }
+        coordinates:
+          type: array
+          items: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
+    CalculationType: { type: string, enum: [TRUCK, CAR, STRAIGHT_LINE] }
+    RouteRequest:
+      type: object
+      required: [origin, destination, calculationType]
+      properties:
+        origin: { $ref: '#/schemas/Place' }
+        destination: { $ref: '#/schemas/Place' }
+        calculationType: { $ref: '#/schemas/CalculationType' }
+    RouteCalculation:
+      type: object
+      properties:
+        geometry: { $ref: '#/schemas/LineString' }
+        distanceKm: { type: number }
+        durationMin: { type: number }
+    SavedRouteInput:
+      allOf:
+        - type: object
+          required: [name]
+          properties:
+            name: { type: string, maxLength: 120 }
+        - $ref: '#/schemas/RouteRequest'
+    SavedRoute:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            geometry: { $ref: '#/schemas/LineString' }
+        - $ref: '#/schemas/SavedRouteInput'
+    TripInput:
+      type: object
+      required: [vehicleId, customerId, routeId]
+      properties:
+        vehicleId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        routeId: { type: string, format: uuid, description: Saved route used as the planned route }
+    Trip:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vehicleId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        origin: { $ref: '#/schemas/Place' }
+        destination: { $ref: '#/schemas/Place' }
+        plannedGeometry: { $ref: '#/schemas/LineString' }
+        status: { type: string, enum: [ACTIVE, ARRIVED, ENDED] }
+        startedAt: { type: string, format: date-time }
+        arrivedAt: { type: string, format: date-time, nullable: true }
+        endedAt: { type: string, format: date-time, nullable: true }
+    CustomerInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 150 }
+        email: { type: string, format: email, nullable: true }
+        phone: { type: string, maxLength: 30, nullable: true }
+    Customer:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+        - $ref: '#/schemas/CustomerInput'
