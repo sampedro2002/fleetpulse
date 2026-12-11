@@ -1,19 +1,19 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { StatusBadge } from "@fleetpulse/ui/status-badge";
+import { StatusBadge, type Status } from "@fleetpulse/ui";
 import { api } from "./api";
 
 function App() {
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
   useEffect(() => {
     api.GET("/actuator/health").then(({ data }) => {
-      if (data) setStatus(data.status);
+      if (data) setStatus(data.status as Status);
     });
   }, []);
   return (
     <StrictMode>
       <main>
-        <StatusBadge status={status ?? "—"} />
+        <StatusBadge status={status ?? "no-data"} />
       </main>
     </StrictMode>
   );
