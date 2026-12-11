@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LoginView } from "./auth/LoginView";
 import { useSession } from "./auth/useSession";
 import { AppShell, TopBar, type Page } from "./shell/AppShell";
+import { LiveMapView } from "./features/map/LiveMapView";
 import { VehicleListView } from "./features/vehicles/VehicleListView";
 import { useVehicleList } from "./features/vehicles/useVehicleList";
 
@@ -11,15 +12,18 @@ interface VehiclesPageProps {
   onSignIn: () => void;
 }
 
+// Figma operator app screens 4 (Live map) and 11 (Vehicles), both fed by the same hooks.
 function VehiclesPage({ page, accessToken, onSignIn }: VehiclesPageProps) {
-  const { state, rows, retry } = useVehicleList(accessToken);
-  const total = rows.length;
+  const vehicles = useVehicleList(accessToken);
+  const connected = useLivePositions(accessToken, vehicles.rows.map((row) => row.id));
+  const total = vehicles.rows.length;
+  const online = vehicles.rows.filter((row) => row.status === "online").length;
   const list = (
     <VehicleListView
       variant={page === "map" ? "cards" : "table"}
-      state={state}
-      rows={rows}
-      onRetry={retry}
+      state={vehicles.state}
+      rows={vehicles.rows}
+      onRetry={vehicles.retry}
       onSignIn={onSignIn}
     />
   );
@@ -34,15 +38,23 @@ function VehiclesPage({ page, accessToken, onSignIn }: VehiclesPageProps) {
       </>
     );
   }
-  // The live map is wired in the next commit of FTW-150.
   return (
     <>
       <TopBar title="Live map">
         <span className="fp-counter">
           <strong>{total}</strong> vehicles
         </span>
+        <span className="fp-counter fp-counter--online">
+          <strong>{online}</strong> online
+        </span>
       </TopBar>
-      <div className="fp-content">Live map — wiring in the next commit.</div>
+      <div className="fp-livemap">
+        <aside className="fp-livemap__list" aria-label="Vehicle list">
+          <h2 className="fp-livemap__heading">Vehicles ({total})</h2>
+          {list}
+        </aside>
+        <LiveMapView rows={vehicles.rows} connected={connected} />
+      </div>
     </>
   );
 }
