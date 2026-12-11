@@ -1,7 +1,6 @@
 plugins {
-    id("org.springframework.boot")
-    id("io.spring.dependency-management")
-    id("org.openapi.generator")
+    id("fleetpulse.spring-service")
+    alias(libs.plugins.openapi.generator)
 }
 
 dependencies {
