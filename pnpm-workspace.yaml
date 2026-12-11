@@ -1,7 +1,6 @@
 packages:
   - "apps/*"
   - "packages/*"
-  - "backend"
 allowBuilds:
   core-js: false
   esbuild: true

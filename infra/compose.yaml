@@ -4,7 +4,7 @@ name: fleetpulse
 
 x-service-build: &service-build
   context: ..
-  dockerfile: backend/Dockerfile
+  dockerfile: apps/backend/Dockerfile
 
 services:
   postgres:

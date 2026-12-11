@@ -24,6 +24,12 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  apps/backend:
+    devDependencies:
+      '@fleetpulse/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
+
   apps/customer:
     dependencies:
       '@fleetpulse/api-contract':
@@ -169,12 +175,6 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@26.4.1)(jiti@2.7.0)(jsdom@25.0.1(supports-color@10.2.2))(supports-color@10.2.2)
-
-  backend:
-    devDependencies:
-      '@fleetpulse/api-contract':
-        specifier: workspace:*
-        version: link:../packages/api-contract
 
   packages/api-contract:
     devDependencies:
