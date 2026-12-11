@@ -140,6 +140,21 @@ services:
       postgres: { condition: service_healthy }
 
   # Single entry for the browser and the GPS simulator. Keycloak owns host port 8080.
+  assistant:
+    build:
+      <<: *service-build
+      args: { SERVICE: assistant }
+    environment:
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/fleetpulse
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/fleetpulse/protocol/openid-connect/certs
+      ASSISTANT_LLM_PROVIDER: "${ASSISTANT_LLM_PROVIDER:-none}"
+      ASSISTANT_LLM_BASE_URL: "${ASSISTANT_LLM_BASE_URL:-https://api.openai.com/v1}"
+      ASSISTANT_LLM_API_KEY: "${ASSISTANT_LLM_API_KEY:-}"
+      ASSISTANT_LLM_MODEL: "${ASSISTANT_LLM_MODEL:-gpt-4o-mini}"
+    depends_on:
+      postgres: { condition: service_healthy }
+      core-api: { condition: service_started }
+
   api-gateway:
     build:
       <<: *service-build
@@ -147,6 +162,7 @@ services:
     environment:
       CORE_API_URI: http://core-api:8081
       GPS_GATEWAY_UPSTREAM: http://gps-gateway:8082
+      ASSISTANT_URI: http://assistant:8080
       KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/fleetpulse
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/fleetpulse/protocol/openid-connect/certs
       REDIS_HOST: redis
@@ -155,6 +171,7 @@ services:
     depends_on:
       - core-api
       - gps-gateway
+      - assistant
 
 volumes:
   postgres_data:

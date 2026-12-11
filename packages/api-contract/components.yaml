@@ -270,3 +270,35 @@ schemas:
         properties:
           id: { type: string, format: uuid }
       - $ref: '#/schemas/CustomerInput'
+
+  # Assistant
+  AskInput:
+    type: object
+    required: [question]
+    properties:
+      question: { type: string, maxLength: 500 }
+      conversationId: { type: string, maxLength: 64, description: Optional. Omit it to start a new conversation; send back the value of AskResult.conversationId to continue one }
+  AskResult:
+    type: object
+    required: [answer, conversationId]
+    properties:
+      answer: { type: string }
+      conversationId: { type: string, description: Conversation the answer belongs to }
+  SearchInput:
+    type: object
+    required: [query]
+    properties:
+      query: { type: string, maxLength: 200 }
+      limit: { type: integer, minimum: 1, maximum: 20, default: 5 }
+  SearchResult:
+    type: object
+    properties:
+      items:
+        type: array
+        items:
+          type: object
+          properties:
+            type: { type: string, example: VEHICLE }
+            id: { type: string, format: uuid }
+            title: { type: string }
+            score: { type: number }

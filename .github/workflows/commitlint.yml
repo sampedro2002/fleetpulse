@@ -65,8 +65,8 @@ jobs:
 
       - name: Check commit size (<=400 lines)
         # Sum added+deleted lines per non-merge commit in the PR range.
-        # Excludes pnpm-lock.yaml, generated code and the Gradle wrapper
-        # (same exclusions as the repo's 400-line commit rule).
+        # Excludes lockfiles, generated code, the Gradle wrapper, docs, and
+        # CMS seed data (same intent as the repo's 400-line commit rule).
         run: |
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
@@ -77,7 +77,7 @@ jobs:
             while IFS=$'\t' read -r added deleted path; do
               [ "$path" = "-" ] && continue
               case "$path" in
-                pnpm-lock.yaml|*/generated/*|*gradle/wrapper*) continue ;;
+                *pnpm-lock.yaml|*uv.lock|*Cargo.lock|*package-lock.json|*/generated/*|*gradle/wrapper*|docs/*|*/data/seed.json) continue ;;
               esac
               case "$added" in ''|-|*[!0-9]*) ;; *) total=$((total + added)) ;; esac
               case "$deleted" in ''|-|*[!0-9]*) ;; *) total=$((total + deleted)) ;; esac

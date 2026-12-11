@@ -2,6 +2,10 @@ plugins {
     id("fleetpulse.spring-service")
 }
 
+springBoot {
+    mainClass.set("com.fleetpulse.gpsgateway.GpsGatewayApplication")
+}
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     // FTW-130: IMEI lookup in PostgreSQL (gps_device). FTW-59 adds Redis and MongoDB.
