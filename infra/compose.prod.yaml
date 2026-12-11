@@ -298,3 +298,226 @@ services:
       test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/8080']
       interval: 15s
       timeout: 5s
+      retries: 20
+      start_period: 60s
+    networks:
+      - internal
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  assistant:
+    image: "${ASSISTANT_IMAGE:-fleetpulse-assistant:prod}"
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # Sentry (FTW-63): empty DSN = off. The service tag separates the services in one project.
+      SENTRY_DSN: "${SENTRY_DSN:-}"
+      SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-production}"
+      SENTRY_TAGS_SERVICE: assistant
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-fleetpulse}"
+      SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:?Define POSTGRES_USER in .env}"
+      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD in .env}"
+      CORE_API_URL: http://core-api:8081
+      LLM_API_KEY_NAME: "${LLM_API_KEY_NAME:-}"
+      # FTW-78: JWT check and the OpenAI-compatible chat model ("none" = assistant answers 503).
+      KEYCLOAK_ISSUER_URI: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}/auth/realms/fleetpulse"
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/fleetpulse/protocol/openid-connect/certs
+      ASSISTANT_LLM_PROVIDER: "${ASSISTANT_LLM_PROVIDER:-none}"
+      ASSISTANT_LLM_BASE_URL: "${ASSISTANT_LLM_BASE_URL:-https://api.openai.com/v1}"
+      ASSISTANT_LLM_API_KEY: "${ASSISTANT_LLM_API_KEY:-}"
+      ASSISTANT_LLM_MODEL: "${ASSISTANT_LLM_MODEL:-gpt-4o-mini}"
+      TZ: "${TZ:-America/Guayaquil}"
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      core-api:
+        condition: service_healthy
+    networks:
+      - internal
+    logging: *default-logging
+
+  n8n:
+    image: docker.io/n8nio/n8n:1.70.3
+    restart: unless-stopped
+    environment:
+      N8N_HOST: "n8n"
+      N8N_PORT: "5678"
+      N8N_ENCRYPTION_KEY: "${N8N_ENCRYPTION_KEY:?Define N8N_ENCRYPTION_KEY in .env}"
+      TZ: "${TZ:-America/Guayaquil}"
+    expose:
+      - "5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    networks:
+      - internal
+    logging: *default-logging
+
+  cms:
+    # Strapi 5 (FTW-58). Start only with COMPOSE_PROFILES=web once the image is published (FTW-123).
+    # Each environment has its own CMS database and admin users, so QA content never changes PROD.
+    # The CMS_* secrets are optional here so QA and PROD still start without the web profile;
+    # Strapi refuses to start if they are empty.
+    profiles: ["web"]
+    image: "${CMS_IMAGE:-fleetpulse-cms:prod}"
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_CLIENT: postgres
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: "${CMS_DATABASE_NAME:-fleetpulse_cms}"
+      DATABASE_USERNAME: "${POSTGRES_USER:?Define POSTGRES_USER in .env}"
+      DATABASE_PASSWORD: "${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD in .env}"
+      APP_KEYS: "${CMS_APP_KEYS:-}"
+      API_TOKEN_SALT: "${CMS_API_TOKEN_SALT:-}"
+      ADMIN_JWT_SECRET: "${CMS_ADMIN_JWT_SECRET:-}"
+      TRANSFER_TOKEN_SALT: "${CMS_TRANSFER_TOKEN_SALT:-}"
+      JWT_SECRET: "${CMS_JWT_SECRET:-}"
+      ENCRYPTION_KEY: "${CMS_ENCRYPTION_KEY:-}"
+      CMS_SEED: "${CMS_SEED:-true}"
+      TZ: "${TZ:-America/Guayaquil}"
+    expose:
+      - "1337"
+    volumes:
+      - cms-uploads:/opt/app/public/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+    logging: *default-logging
+
+  landing:
+    # Start only with COMPOSE_PROFILES=web once the image is published (FTW-123).
+    profiles: ["web"]
+    image: "${LANDING_IMAGE:-fleetpulse-landing:prod}"
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4321"
+      CMS_URL: http://cms:1337
+      CMS_API_TOKEN: "${CMS_API_TOKEN:-}"
+      TZ: "${TZ:-America/Guayaquil}"
+    expose:
+      - "4321"
+    networks:
+      - internal
+    logging: *default-logging
+
+  fleet-app:
+    image: "${FLEET_APP_IMAGE:-fleetpulse-fleet-app:prod}"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:uid=101,gid=101
+      - /var/cache/nginx:uid=101,gid=101
+      - /etc/nginx/conf.d:uid=101,gid=101
+    environment:
+      PUBLIC_API_URL: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}/api"
+      PUBLIC_KEYCLOAK_URL: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}/auth"
+      PUBLIC_KEYCLOAK_REALM: "${PUBLIC_KEYCLOAK_REALM:-fleetpulse}"
+      PUBLIC_KEYCLOAK_CLIENT_ID: "${PUBLIC_KEYCLOAK_CLIENT_ID:-fleetpulse-web}"
+      # Sentry of the browser app (FTW-63): its own project, so its own DSN. Empty = off.
+      PUBLIC_SENTRY_DSN: "${FLEET_APP_SENTRY_DSN:-}"
+      PUBLIC_SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-production}"
+      TZ: "${TZ:-America/Guayaquil}"
+    expose:
+      - "4173"
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4173/app/config.json >/dev/null 2>&1']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - internal
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  customer-page:
+    # Own profile so COMPOSE_PROFILES=web can start the landing and the CMS before this
+    # image exists (FTW-123); add "customer" to COMPOSE_PROFILES once it is published.
+    profiles: ["customer"]
+    image: "${CUSTOMER_PAGE_IMAGE:-fleetpulse-customer-page:prod}"
+    restart: unless-stopped
+    environment:
+      PUBLIC_API_URL: "https://${PUBLIC_HOSTNAME:?Define PUBLIC_HOSTNAME in .env}/api"
+      TZ: "${TZ:-America/Guayaquil}"
+    expose:
+      - "4174"
+    networks:
+      - internal
+    logging: *default-logging
+
+  caddy:
+    image: docker.io/library/caddy:2.9.1-alpine
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: "${SITE_ADDRESS:?Define SITE_ADDRESS in .env}"
+      ACME_EMAIL: "${ACME_EMAIL:?Define ACME_EMAIL in .env}"
+      GATEWAY_UPSTREAM: api-gateway:8080
+      LANDING_UPSTREAM: landing:4321
+      FLEET_APP_UPSTREAM: fleet-app:4173
+      CUSTOMER_PAGE_UPSTREAM: customer-page:4174
+      KEYCLOAK_UPSTREAM: keycloak:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - public
+      - internal
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:2019/config/ >/dev/null 2>&1']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+networks:
+  public:
+    driver: bridge
+  internal:
+    driver: bridge
+
+volumes:
+  postgres-data:
+    name: fleetpulse-prod-postgres
+  mongo-data:
+    name: fleetpulse-prod-mongo
+  redis-data:
+    name: fleetpulse-prod-redis
+  n8n-data:
+    name: fleetpulse-prod-n8n
+  cms-uploads:
+    name: fleetpulse-prod-cms-uploads
+  caddy-data:
+    name: fleetpulse-prod-caddy-data
+  caddy-config:
+    name: fleetpulse-prod-caddy-config
