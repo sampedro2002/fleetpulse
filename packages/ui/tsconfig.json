@@ -2,6 +2,9 @@
   "extends": "@fleetpulse/typescript-config/react-library.json",
   "compilerOptions": {
     "outDir": "dist",
+    "rootDir": "./src",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "strictNullChecks": true
   },
   "include": ["src"],

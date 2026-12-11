@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "test": {
+      "dependsOn": ["@fleetpulse/web#build"],
       "outputs": []
     }
   }
