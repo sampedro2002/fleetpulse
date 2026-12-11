@@ -9,6 +9,7 @@ describe("api", () => {
   beforeEach(async () => {
     fetchMock = vi.fn();
     globalThis.fetch = fetchMock;
+    vi.stubEnv("VITE_API_URL", "http://localhost");
     vi.resetModules();
     const mod = await import("./api");
     api = mod.api;
@@ -16,6 +17,7 @@ describe("api", () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    vi.unstubAllEnvs();
   });
 
   it("GET /actuator/health returns { status: 'UP' }", async () => {
