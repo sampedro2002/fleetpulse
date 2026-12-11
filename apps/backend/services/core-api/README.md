@@ -80,7 +80,7 @@ fail its definition of done.
    devices have no Keycloak user. Without this change, core-api would answer 401 to them when
    they are built.
 3. **The API gateway removes duplicated CORS headers** (`DedupeResponseHeader` in
-   `backend/services/api-gateway/src/main/resources/application.yml`). Now the gateway and core-api both
+   `apps/backend/services/api-gateway/src/main/resources/application.yml`). Now the gateway and core-api both
    answer CORS. With two copies of `Access-Control-Allow-Origin` the browser rejects the answer
    with a CORS error, which is exactly what the definition of done forbids.
 
