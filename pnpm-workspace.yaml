@@ -3,5 +3,9 @@ packages:
   - "packages/*"
   - "backend"
 allowBuilds:
+  '@swc/core': true
+  better-sqlite3: true
   core-js: false
+  core-js-pure: true
   esbuild: true
+  sharp: true
