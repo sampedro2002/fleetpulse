@@ -2,6 +2,10 @@ plugins {
     id("fleetpulse.spring-service")
 }
 
+springBoot {
+    mainClass.set("com.fleetpulse.assistant.AssistantApplication")
+}
+
 dependencies {
     implementation(project(":libs:web-security"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
