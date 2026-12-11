@@ -2,21 +2,47 @@ import { useState } from "react";
 import { LoginView } from "./auth/LoginView";
 import { useSession } from "./auth/useSession";
 import { AppShell, TopBar, type Page } from "./shell/AppShell";
+import { VehicleListView } from "./features/vehicles/VehicleListView";
+import { useVehicleList } from "./features/vehicles/useVehicleList";
 
-interface PageContentProps {
+interface VehiclesPageProps {
   page: Page;
   accessToken: string;
   onSignIn: () => void;
 }
 
-// Placeholder for the vehicle list and live map, wired in FTW-150.
-function PageContent({ page, accessToken, onSignIn }: PageContentProps) {
+function VehiclesPage({ page, accessToken, onSignIn }: VehiclesPageProps) {
+  const { state, rows, retry } = useVehicleList(accessToken);
+  const total = rows.length;
+  const list = (
+    <VehicleListView
+      variant={page === "map" ? "cards" : "table"}
+      state={state}
+      rows={rows}
+      onRetry={retry}
+      onSignIn={onSignIn}
+    />
+  );
+
+  if (page === "vehicles") {
+    return (
+      <>
+        <TopBar title="Vehicles">
+          <span className="fp-topbar__count">{total} vehicles</span>
+        </TopBar>
+        <div className="fp-content">{list}</div>
+      </>
+    );
+  }
+  // The live map is wired in the next commit of FTW-150.
   return (
     <>
-      <TopBar title="Vehicles">
-        <span className="fp-topbar__count">— vehicles</span>
+      <TopBar title="Live map">
+        <span className="fp-counter">
+          <strong>{total}</strong> vehicles
+        </span>
       </TopBar>
-      <div className="fp-content">Select a vehicle…</div>
+      <div className="fp-content">Live map — wiring in the next commit.</div>
     </>
   );
 }
@@ -38,7 +64,7 @@ export function App() {
 
   return (
     <AppShell page={page} onNavigate={setPage} userName={session.userName} onSignOut={session.signOut}>
-      <PageContent page={page} accessToken={session.accessToken} onSignIn={session.signIn} />
+      <VehiclesPage page={page} accessToken={session.accessToken} onSignIn={session.signIn} />
     </AppShell>
   );
 }
