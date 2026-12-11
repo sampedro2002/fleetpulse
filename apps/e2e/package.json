@@ -1,0 +1,12 @@
+{
+  "name": "@fleetpulse/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "echo \"No E2E tests configured yet\""
+  },
+  "devDependencies": {
+    "@fleetpulse/typescript-config": "workspace:*",
+    "typescript": "7.0.2"
+  }
+}

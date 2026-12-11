@@ -1,0 +1,36 @@
+openapi: 3.1.0
+info:
+  title: FleetPulse API
+  version: 0.1.0
+  license:
+    name: UNLICENSED
+    identifier: UNLICENSED
+servers:
+  - url: http://localhost:8080
+    description: Local fleet-service
+paths:
+  /actuator/health:
+    get:
+      operationId: getHealth
+      summary: Service health check
+      tags: [system]
+      security: []
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+tags:
+  - name: system
+    description: Operational endpoints
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: UP
