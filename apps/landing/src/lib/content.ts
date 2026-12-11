@@ -32,6 +32,8 @@ export const CMS_PATHS = {
   faqs: "/api/faqs?sort=order:asc&pagination[pageSize]=100",
 } as const;
 
+export const LEGAL_SLUGS = new Set(["privacy-policy", "terms-of-use"]);
+
 export const legalPagePath = (slug: string) =>
   `/api/legal-pages?filters[slug][$eq]=${encodeURIComponent(slug)}&pagination[pageSize]=1`;
 
@@ -83,6 +85,7 @@ export async function loadLandingContent(cms: CmsClient): Promise<LandingContent
 
 /** Returns the legal page with that slug, or null when it does not exist. Throws if the CMS fails. */
 export async function loadLegalPage(cms: CmsClient, slug: string): Promise<LegalPage | null> {
+  if (!LEGAL_SLUGS.has(slug)) return null;
   const items = await cms.get<LegalPage[]>(legalPagePath(slug));
   return items?.[0] ?? null;
 }

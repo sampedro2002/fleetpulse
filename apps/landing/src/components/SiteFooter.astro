@@ -10,7 +10,7 @@ interface Props {
 }
 const { site, page } = Astro.props;
 const href = (url: string) => (url.startsWith("#") ? `/${url}` : appLink(url));
-const secondaryUrl = page?.finalCtaSecondary?.url || apkUrl(site);
+const secondaryUrl = appLink(page?.finalCtaSecondary?.url || apkUrl(site));
 ---
 
 <footer class="footer">
@@ -24,7 +24,7 @@ const secondaryUrl = page?.finalCtaSecondary?.url || apkUrl(site);
           </div>
           <div class="cta__buttons">
             {page.finalCtaPrimary && (
-              <a class="btn btn--white" href={page.finalCtaPrimary.url}>
+              <a class="btn btn--white" href={href(page.finalCtaPrimary.url)}>
                 {page.finalCtaPrimary.label}
                 <Icon name="arrow-right" />
               </a>

@@ -1,4 +1,5 @@
 ---
+import { safeUrl } from "../lib/format";
 import type { FormField, SiteSetting } from "../lib/types";
 import Icon from "./Icon.astro";
 
@@ -17,7 +18,9 @@ const full: Field[] = [
   { name: "vehicles", type: "number", field: site?.formVehicles },
 ];
 // There is no contact API yet: the form opens the visitor's mail app addressed to contactEmail.
-const action = site?.contactEmail ? `mailto:${site.contactEmail}?subject=FleetPulse%20contact` : undefined;
+const email = site?.contactEmail?.trim();
+const mailtoHref = email ? safeUrl(`mailto:${email}`) : undefined;
+const action = email ? safeUrl(`mailto:${email}?subject=FleetPulse%20contact`) : undefined;
 ---
 
 {
@@ -28,12 +31,12 @@ const action = site?.contactEmail ? `mailto:${site.contactEmail}?subject=FleetPu
           {site.contactEyebrow && <p class="eyebrow">{site.contactEyebrow}</p>}
           <h2 id="contact-title">{site.contactTitle}</h2>
           {site.contactText && <p class="lead">{site.contactText}</p>}
-          {site.contactEmail && (
-            <a class="contact__line" href={`mailto:${site.contactEmail}`}>
+          {mailtoHref && (
+            <a class="contact__line" href={mailtoHref}>
               <span class="icon-tile">
                 <Icon name="mail" />
               </span>
-              {site.contactEmail}
+              {email}
             </a>
           )}
           {site.contactLocation && (
@@ -46,45 +49,49 @@ const action = site?.contactEmail ? `mailto:${site.contactEmail}?subject=FleetPu
           )}
         </div>
 
-        <form class="card contact__form" method="post" enctype="text/plain" action={action}>
-          <div class="row">
-            {half.map(
-              (f) =>
-                f.field && (
-                  <label>
-                    <span>{f.field.label}</span>
-                    <input name={f.name} type={f.type} placeholder={f.field.placeholder ?? ""} required={f.required} />
-                  </label>
-                ),
-            )}
-          </div>
-          {full.map(
-            (f) =>
-              f.field && (
+        {
+          action && (
+            <form class="card contact__form" method="post" enctype="text/plain" action={action}>
+              <div class="row">
+                {half.map(
+                  (f) =>
+                    f.field && (
+                      <label>
+                        <span>{f.field.label}</span>
+                        <input name={f.name} type={f.type} placeholder={f.field.placeholder ?? ""} required={f.required} />
+                      </label>
+                    ),
+                )}
+              </div>
+              {full.map(
+                (f) =>
+                  f.field && (
+                    <label>
+                      <span>{f.field.label}</span>
+                      <input
+                        name={f.name}
+                        type={f.type}
+                        min={f.type === "number" ? 1 : undefined}
+                        placeholder={f.field.placeholder ?? ""}
+                        required={f.required}
+                      />
+                    </label>
+                  ),
+              )}
+              {site.formMessage && (
                 <label>
-                  <span>{f.field.label}</span>
-                  <input
-                    name={f.name}
-                    type={f.type}
-                    min={f.type === "number" ? 1 : undefined}
-                    placeholder={f.field.placeholder ?? ""}
-                    required={f.required}
-                  />
+                  <span>{site.formMessage.label}</span>
+                  <textarea name="message" rows="4" placeholder={site.formMessage.placeholder ?? ""} />
                 </label>
-              ),
-          )}
-          {site.formMessage && (
-            <label>
-              <span>{site.formMessage.label}</span>
-              <textarea name="message" rows="4" placeholder={site.formMessage.placeholder ?? ""} />
-            </label>
-          )}
-          {site.formSubmitLabel && (
-            <button class="btn btn--primary" type="submit">
-              {site.formSubmitLabel}
-            </button>
-          )}
-        </form>
+              )}
+              {site.formSubmitLabel && (
+                <button class="btn btn--primary" type="submit">
+                  {site.formSubmitLabel}
+                </button>
+              )}
+            </form>
+          )
+        }
       </div>
     </section>
   )

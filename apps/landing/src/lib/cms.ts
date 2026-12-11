@@ -63,19 +63,28 @@ export function createCmsClient(config: CmsConfig, fetchImpl: FetchLike = fetch,
   /** GET a Strapi path (for example `/api/hero?populate=*`) and return its `data`. */
   async function get<T>(path: string): Promise<T> {
     const hit = cache.get(path);
-    if (hit && now() - hit.storedAt < config.cacheSeconds * 1000) return hit.value as T;
+    const ttlMs = config.cacheSeconds * 1000;
+    const t = now();
+    if (hit && t - hit.storedAt < ttlMs) return hit.value as T;
+
+    for (const [key, entry] of cache) {
+      if (t - entry.storedAt >= ttlMs) cache.delete(key);
+    }
 
     try {
       const value = await fetchJson(path);
       if (config.cacheSeconds > 0) cache.set(path, { value, storedAt: now() });
       return value as T;
     } catch (err) {
-      if (hit) return hit.value as T; // stale on error
+      if (hit) {
+        if (config.cacheSeconds > 0) cache.set(path, { value: hit.value, storedAt: now() });
+        return hit.value as T; // stale on error
+      }
       throw err;
     }
   }
 
-  return { get, clear: () => cache.clear() };
+  return { get, clear: () => cache.clear(), size: () => cache.size };
 }
 
 export type CmsClient = ReturnType<typeof createCmsClient>;

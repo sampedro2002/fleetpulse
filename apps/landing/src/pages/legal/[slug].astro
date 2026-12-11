@@ -1,12 +1,14 @@
 ---
 // Legal pages (privacy policy, terms of use) from the CMS collection "legal-page" (FTW-58).
 import Layout from "../../layouts/Layout.astro";
-import { CMS_PATHS, loadLegalPage } from "../../lib/content";
+import { CMS_PATHS, LEGAL_SLUGS, loadLegalPage } from "../../lib/content";
 import { blocksToHtml } from "../../lib/format";
 import { getCms } from "../../lib/server";
 import type { LegalPage, SiteSetting } from "../../lib/types";
 
 const slug = Astro.params.slug ?? "";
+if (!LEGAL_SLUGS.has(slug)) return new Response(null, { status: 404, statusText: "Not found" });
+
 const cms = getCms();
 
 let page: LegalPage | null = null;

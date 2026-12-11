@@ -1,5 +1,5 @@
 ---
-import { isExternal } from "../lib/format";
+import { appLink, cmsMediaUrl, isExternal } from "../lib/format";
 import type { Hero } from "../lib/types";
 import HeroVisual from "./HeroVisual.astro";
 import Icon from "./Icon.astro";
@@ -11,7 +11,7 @@ interface Props {
 }
 const { hero, apk } = Astro.props;
 const trustIcons = ["globe", "monitor", "smartphone"];
-const secondaryUrl = hero?.secondaryCta?.url || apk;
+const secondaryUrl = appLink(hero?.secondaryCta?.url || apk);
 ---
 
 <section class="hero" aria-labelledby="hero-title">
@@ -30,7 +30,7 @@ const secondaryUrl = hero?.secondaryCta?.url || apk;
       <div class="hero__ctas">
         {
           hero?.primaryCta && (
-            <a class="btn btn--primary" href={hero.primaryCta.url}>
+            <a class="btn btn--primary" href={appLink(hero.primaryCta.url)}>
               {hero.primaryCta.label}
               <Icon name="arrow-right" />
             </a>
@@ -66,7 +66,7 @@ const secondaryUrl = hero?.secondaryCta?.url || apk;
     </div>
     {
       hero?.image?.url ? (
-        <img class="hero__image" src={hero.image.url} alt={hero.image.alternativeText ?? ""} />
+        <img class="hero__image" src={cmsMediaUrl(hero.image.url)} alt={hero.image.alternativeText ?? ""} />
       ) : (
         <HeroVisual />
       )

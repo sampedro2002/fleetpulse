@@ -51,17 +51,32 @@ describe("createCmsClient", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the old answer when the CMS fails later (stale on error)", async () => {
+  it("keeps the old answer when the CMS fails later (stale on error) and avoids retrying every visit", async () => {
     let now = 0;
     const fetchImpl = vi
       .fn<(url: string) => Promise<Response>>()
       .mockResolvedValueOnce(ok({ title: "old" }))
       .mockResolvedValueOnce(new Response("down", { status: 503 }));
-    const cms = createCmsClient({ baseUrl: "http://cms", cacheSeconds: 1 }, fetchImpl, () => now);
+    const cms = createCmsClient({ baseUrl: "http://cms", cacheSeconds: 10 }, fetchImpl, () => now);
 
     await cms.get("/api/hero");
-    now = 5_000;
+    now = 15_000;
     await expect(cms.get("/api/hero")).resolves.toEqual({ title: "old" });
+    now = 20_000;
+    await expect(cms.get("/api/hero")).resolves.toEqual({ title: "old" });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("evicts expired entries from the cache map", async () => {
+    let now = 0;
+    const fetchImpl = vi.fn(async () => ok({ ok: true }));
+    const cms = createCmsClient({ baseUrl: "http://cms", cacheSeconds: 10 }, fetchImpl, () => now);
+
+    await cms.get("/api/a");
+    expect(cms.size()).toBe(1);
+    now = 10_000;
+    await cms.get("/api/b");
+    expect(cms.size()).toBe(1);
   });
 
   it("throws CmsError when the CMS fails and nothing is cached", async () => {

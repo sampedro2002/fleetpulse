@@ -42,10 +42,11 @@ describe("loadLandingContent", () => {
 });
 
 describe("loadLegalPage", () => {
-  it("finds a legal page by slug, or null", async () => {
-    const { cms } = client();
-    expect((await loadLegalPage(cms, "privacy-policy"))?.title).toBe("Privacy policy");
+  it("finds a legal page by slug, or null without calling CMS for unknown slugs", async () => {
+    const { cms, calls } = client();
     expect(await loadLegalPage(cms, "nope")).toBeNull();
+    expect(calls).toHaveLength(0);
+    expect((await loadLegalPage(cms, "privacy-policy"))?.title).toBe("Privacy policy");
   });
 });
 
