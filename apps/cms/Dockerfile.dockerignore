@@ -1,13 +1,13 @@
-# Used instead of the root .dockerignore when building backend/services/cms/Dockerfile
+# Used instead of the root .dockerignore when building apps/cms/Dockerfile
 # (BuildKit). Send only the CMS folder, without local data or dependencies.
 *
-!backend/services/cms/
-backend/services/cms/node_modules
-backend/services/cms/.tmp
-backend/services/cms/.cache
-backend/services/cms/build
-backend/services/cms/dist
-backend/services/cms/.strapi
-backend/services/cms/.env
-backend/services/cms/public/uploads/*
-!backend/services/cms/public/uploads/.gitkeep
+!apps/cms/
+apps/cms/node_modules
+apps/cms/.tmp
+apps/cms/.cache
+apps/cms/build
+apps/cms/dist
+apps/cms/.strapi
+apps/cms/.env
+apps/cms/public/uploads/*
+!apps/cms/public/uploads/.gitkeep

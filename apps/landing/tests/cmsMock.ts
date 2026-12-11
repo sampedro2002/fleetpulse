@@ -1,6 +1,6 @@
-// Fake Strapi 5 REST API built from the CMS seed (backend/services/cms/data/seed.json),
+// Fake Strapi 5 REST API built from the CMS seed (apps/cms/data/seed.json),
 // so the tests use the same texts the real CMS loads.
-import seed from "../../../../backend/services/cms/data/seed.json";
+import seed from "../../cms/data/seed.json";
 import type { FetchLike } from "../src/lib/cms";
 
 type Seed = { single: Record<string, unknown>; collections: Record<string, Array<Record<string, unknown>>> };

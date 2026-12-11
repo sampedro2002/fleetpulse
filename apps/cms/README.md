@@ -1,9 +1,9 @@
 # cms – FleetPulse headless CMS (Strapi 5)
 
-Content of the public landing page (`frontend/apps/landing`, FTW-45). Decision: ADR-006.
+Content of the public landing page (`apps/landing`, FTW-45). Decision: ADR-006.
 Spec: [`docs/specs/FTW-58.md`](../../../docs/specs/FTW-58.md). Design: Confluence *3.1 Landing page (Astro)*.
 
-This is a Node.js service. It is **not** part of the pnpm workspace and **not** a Gradle
+This is a Node.js service. It **is** part of the pnpm workspace (`apps/*`) and **not** a Gradle
 project: it has its own `package.json` and its own `Dockerfile`.
 
 ## Content types
@@ -40,7 +40,7 @@ The **public role can only read** (`find`, `findOne`); this is set on every star
 Requirements: Node.js 22 or 24.
 
 ```bash
-cd backend/services/cms
+cd apps/cms
 cp .env.example .env      # then change the secrets
 npm install
 npm run develop           # admin panel at http://localhost:1337/admin
@@ -69,11 +69,11 @@ separate.
 
 ```bash
 # from the repository root
-docker build -f backend/services/cms/Dockerfile -t fleetpulse-cms:local .
+docker build -f apps/cms/Dockerfile -t fleetpulse-cms:local .
 ```
 
 `deploy.yml` publishes it as `fleetpulse:cms-qa` / `fleetpulse:cms-prod` because it finds
-`backend/services/cms/Dockerfile`.
+`apps/cms/Dockerfile`.
 
 ## QA and PROD
 

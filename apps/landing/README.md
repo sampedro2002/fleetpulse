@@ -2,7 +2,7 @@
 
 Public landing page of FleetPulse (FTW-45), built with **Astro 5** in server mode
 (`@astrojs/node`, standalone). Every text comes from the **Strapi 5 CMS** of FTW-58
-(`backend/services/cms`), so editors change the page without a new deploy.
+(`apps/cms`), so editors change the page without a new deploy.
 Spec: [`docs/specs/FTW-45.md`](../../../docs/specs/FTW-45.md).
 
 ## How it works
@@ -22,10 +22,10 @@ If the CMS does not answer, the page still loads and shows a notice.
 
 ## Run locally
 
-1. Start the CMS (see `backend/services/cms/README.md`): `npm run develop` on
+1. Start the CMS (see `apps/cms/README.md`): `npm run develop` on
    http://localhost:1337 with `CMS_SEED=true`.
 2. From the repository root: `pnpm install`.
-3. `cd frontend/apps/landing` and `pnpm dev` → http://localhost:4321
+3. `cd apps/landing` and `pnpm dev` → http://localhost:4321
 
 Optional: copy `.env.example` to `.env` to change `CMS_URL` or the cache
 (`CMS_CACHE_SECONDS=0` shows CMS changes at once).
@@ -41,7 +41,7 @@ Optional: copy `.env.example` to `.env` to change `CMS_URL` or the cache
 ## Docker
 
 ```powershell
-docker build -f frontend/apps/landing/Dockerfile -t fleetpulse-landing:local .
+docker build -f apps/landing/Dockerfile -t fleetpulse-landing:local .
 docker run --rm -p 4321:4321 -e CMS_URL=http://host.docker.internal:1337 fleetpulse-landing:local
 ```
 
