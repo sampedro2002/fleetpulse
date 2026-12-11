@@ -11,7 +11,7 @@ Workflows (all actions pinned to a full commit SHA):
 | `.github/workflows/ci.yml` | every PR to `dev`, `test`, `main` and every push to `main` | `Frontend (pnpm / turbo)` (lint, typecheck, build, Vitest `lcov` coverage) and `Backend (Gradle)` (`./gradlew build jacocoTestReport`) in parallel, followed by `Quality analysis` (SonarCloud scan reusing those artifacts; see [sonarqube.md](sonarqube.md)) |
 | `.github/workflows/commitlint.yml` | every PR to `dev`, `test`, `main` | validates Conventional Commits + Jira key (`Commit messages`) |
 | `.github/workflows/deploy.yml` | push to `test` (QA) and push to `main` (production) | discover every `Dockerfile` (backend services and front-end apps) → build/push images to Docker Hub. Publishing the moving tags **is** the deploy: the replicas' `fleetpulse-sync` timer pulls the branch and the images (no SSH) |
-| `.github/workflows/security.yml` | PRs to `dev`, `test`, `main` (docs-only diffs skipped), weekly schedule, manual dispatch and a successful `Deploy` on `test` | `Dependency-Check` (HTML + SARIF to code scanning), `pnpm audit` (report only) and `ZAP baseline (QA)` (non-blocking). Not a required check yet (FTW-101) |
+| `.github/workflows/security.yml` | push to `dev`/`test`, PRs to `dev`, `test`, `main` (docs-only diffs skipped), weekly schedule, manual dispatch and a successful `Deploy` on `test` | `Dependency-Check` (post-merge/schedule/manual, HTML + SARIF to code scanning), `pnpm audit` (PRs + post-merge, report only) and `ZAP baseline (QA)` (non-blocking). Not a required check yet (FTW-101) |
 
 ## 1. Secrets to create
 
@@ -22,7 +22,7 @@ Repo → Settings → Secrets and variables → Actions → **New repository sec
 | `DOCKERHUB_USERNAME` | Docker Hub user/namespace | `deploy.yml` (image tags + login) |
 | `DOCKERHUB_TOKEN` | Docker Hub **access token** (not the password) | `deploy.yml` (login) |
 | `SONAR_TOKEN` | SonarCloud analysis token (see [sonarqube.md](sonarqube.md)) | `ci.yml` (`Quality analysis`) |
-| `NVD_API_KEY` | NVD API key ([request one](https://nvd.nist.gov/developers/request-an-api-key)) | `security.yml` (`Dependency-Check`). Optional but recommended: without it the NVD update is slow and may be throttled |
+| `NVD_API_KEY` | NVD API key ([request one](https://nvd.nist.gov/developers/request-an-api-key)) | `security.yml` (`Dependency-Check`), and local runs (`nvdApiKey` in `%USERPROFILE%\.gradle\gradle.properties` or `NVD_API_KEY`). Optional but recommended: without it the NVD update is slow and may be throttled |
 
 There is no host or SSH secret any more (FTW-48): CI only pushes images, and the
 replicas pull them by themselves. The pipeline never opens an SSH session; see
@@ -44,7 +44,7 @@ status checks of the rulesets.
 
 | Job | Blocks? | Where to look |
 | --- | --- | --- |
-| `Dependency-Check` | Only on CVSS >= 9 (`failBuildOnCVSS` in `build.gradle.kts`) | Gradle log, `dependency-check-reports` artifact and **Security → Code scanning** (SARIF) |
+| `Dependency-Check` | Post-merge (`dev`/`test`), weekly, manual — only on CVSS >= 9 (`failBuildOnCVSS` in `build.gradle.kts`); PRs run locally | Gradle log, `dependency-check-reports` artifact and **Security → Code scanning** (SARIF) |
 | `pnpm audit` | No (`continue-on-error`, report only) | Job log and the `pnpm-audit` artifact (`pnpm-audit.json`) |
 | `ZAP baseline (QA)` | No (`fail_action: false`) | `zap-baseline-report` artifact (HTML + JSON) |
 
@@ -53,6 +53,15 @@ The ZAP baseline runs on demand (`workflow_dispatch`) and after a successful
 `Deploy` trigger starts working after the merge. False positives are tuned in
 `.zap/rules.tsv` (rule id, `IGNORE`/`WARN`/`FAIL`, reason); the thresholds and
 how to read the reports are in [`docs/specs/FTW-101.md`](../specs/FTW-101.md).
+
+#### Run the scans locally before a PR
+
+See [docs/devops/dependency-check.md](dependency-check.md) for the full local setup (`nvdApiKey` in `%USERPROFILE%\.gradle\gradle.properties`, heap settings, and report paths). Quick commands from the repo root:
+
+```powershell
+.\gradlew dependencyCheckAnalyze --no-daemon "-Dorg.gradle.jvmargs=-Xmx4g"
+pnpm audit --audit-level=high
+```
 
 ## 2. Environments to create
 
