@@ -62,3 +62,29 @@ jobs:
             --from "${{ github.event.pull_request.base.sha }}" \
             --to "${{ github.event.pull_request.head.sha }}" \
             --verbose
+
+      - name: Check commit size (<=400 lines)
+        # Sum added+deleted lines per non-merge commit in the PR range.
+        # Excludes pnpm-lock.yaml, generated code and the Gradle wrapper
+        # (same exclusions as the repo's 400-line commit rule).
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          over=0
+          for sha in $(git rev-list --no-merges "$base..$head"); do
+            subject="$(git log -1 --format=%s "$sha")"
+            total=0
+            while IFS=$'\t' read -r added deleted path; do
+              [ "$path" = "-" ] && continue
+              case "$path" in
+                pnpm-lock.yaml|*/generated/*|*gradle/wrapper*) continue ;;
+              esac
+              case "$added" in ''|-|*[!0-9]*) ;; *) total=$((total + added)) ;; esac
+              case "$deleted" in ''|-|*[!0-9]*) ;; *) total=$((total + deleted)) ;; esac
+            done < <(git show --numstat --format= "$sha")
+            if [ "$total" -gt 400 ]; then
+              echo "$sha $subject: $total lines (max 400)"
+              over=1
+            fi
+          done
+          [ "$over" -eq 0 ]
