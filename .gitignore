@@ -13,4 +13,10 @@ build/
 !.env.prod.example
 packages/api-contract/src/generated/
 coverage/
+playwright-report/
+test-results/
+.astro/
+.pnpm-store/
+/package-lock.json
+/yarn.lock
 .claude/
