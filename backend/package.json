@@ -6,7 +6,7 @@
     "build": "node ./gradle.mjs build -x test",
     "test": "node ./gradle.mjs test",
     "lint": "node ./gradle.mjs check -x test",
-    "dev": "node ./gradle.mjs :services:fleet-service:bootRun"
+    "dev": "node ./gradle.mjs :services:core-api:bootRun"
   },
   "devDependencies": {
     "@fleetpulse/api-contract": "workspace:*"
