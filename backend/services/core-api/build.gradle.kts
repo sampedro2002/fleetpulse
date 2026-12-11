@@ -15,8 +15,19 @@ dependencies {
     // FTW-57: hexagonal layer rules; the JPA API is only for the broken-on-purpose fixture.
     testImplementation(libs.archunit.junit5)
     testImplementation("jakarta.persistence:jakarta.persistence-api")
+    // FTW-55: integration tests against real databases in Docker (skipped without Docker).
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testRuntimeOnly("com.h2database:h2")
+}
+
+// FTW-55: the Testcontainers PostgreSQL starts with the real schema of infra/db/postgres.
+tasks.test {
+    val schema = rootDir.resolve("../infra/db/postgres/schema.sql")
+    inputs.file(schema).withPropertyName("postgresSchema")
+    systemProperty("fleetpulse.schema-sql", schema.absolutePath)
 }
 
 openApiGenerate {
