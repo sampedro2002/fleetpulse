@@ -2,6 +2,10 @@ plugins {
     id("fleetpulse.spring-service")
 }
 
+springBoot {
+    mainClass.set("com.fleetpulse.apigateway.ApiGatewayApplication")
+}
+
 configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {
     imports {
         mavenBom(libs.spring.cloud.dependencies.get().toString())
