@@ -17,6 +17,7 @@ dependencies {
     // shortcut: no Mongo adapter yet, only the health check; route history (Sprint 4) uses it.
     implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
+    implementation("org.springframework.boot:spring-boot-starter-websocket")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
@@ -39,6 +40,7 @@ tasks.test {
     val schema = rootDir.resolve("../infra/db/postgres/schema.sql")
     inputs.file(schema).withPropertyName("postgresSchema")
     systemProperty("fleetpulse.schema-sql", schema.absolutePath)
+    systemProperty("fleetpulse.websocket.redis-forwarding", "false")
 }
 
 openApiGenerate {
