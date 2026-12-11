@@ -27,6 +27,8 @@ tags:
     description: Subscription and users of the account
   - name: Trips
     description: Trips, saved routes and customers
+  - name: Assistant
+    description: AI assistant and semantic search (Business plan)
   - name: system
     description: Operational endpoints
 
@@ -115,6 +117,12 @@ paths:
     $ref: paths/trips.yaml#/customers
   /v1/customers/{customerId}:
     $ref: paths/trips.yaml#/customer
+
+  # Assistant service (gateway route /assistant/**)
+  /assistant/ask:
+    $ref: paths/assistant.yaml#/ask
+  /assistant/search:
+    $ref: paths/assistant.yaml#/search
 
 components:
   securitySchemes:

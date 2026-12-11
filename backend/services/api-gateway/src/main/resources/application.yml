@@ -78,6 +78,10 @@ spring:
               uri: ${CORE_API_URI:http://localhost:8081}
               predicates:
                 - Path=/ws/**
+            - id: assistant
+              uri: ${ASSISTANT_URI:http://assistant:8080}
+              predicates:
+                - Path=/assistant/**
 
 fleetpulse:
   gateway:
@@ -104,6 +108,7 @@ fleetpulse:
       osmand-sub: 60
       api: 60
       ws: 60
+      assistant: 30
 
 management:
   endpoints:
