@@ -10,3 +10,5 @@ build/
 .env*
 !.env.example
 packages/api-contract/src/generated/
+coverage/
+.claude/
