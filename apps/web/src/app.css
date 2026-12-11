@@ -289,3 +289,341 @@ body {
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* Sign in: the card of the Figma login screen over the dark brand background. */
+.fp-login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 50% 0%, var(--color-brand-primary), var(--color-bg-inverse) 70%);
+}
+
+.fp-login__card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 400px);
+  box-sizing: border-box;
+  padding: 40px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-card);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-text-secondary);
+  line-height: 1.5rem;
+}
+
+.fp-login__card .fp-brand {
+  padding: 0;
+  color: var(--color-text-primary);
+}
+
+.fp-login__card p {
+  margin: 0;
+}
+
+.fp-login__title {
+  margin: 8px 0 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+
+.fp-login__error {
+  padding: 12px 14px;
+  border-radius: var(--radius-button);
+  background: var(--color-status-danger-bg);
+  color: var(--color-map-sos);
+}
+
+/* The map fills the rest of the screen; status and legend float on top of it (z-index above Leaflet panes). */
+.fp-map {
+  position: relative;
+  flex: 1;
+}
+
+.fp-map__canvas {
+  height: 100%;
+}
+
+.fp-map__status,
+.fp-map .fp-map-legend {
+  position: absolute;
+  z-index: 1000;
+  margin: 0;
+}
+
+.fp-map__status {
+  top: 20px;
+  right: 20px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--color-bg-inverse-raised);
+  color: var(--color-text-on-inverse);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.fp-map .fp-map-legend {
+  bottom: 20px;
+  left: 20px;
+}
+
+.fp-map__status--live::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--color-accent-live);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-live) 35%, transparent);
+}
+
+/* Leaflet styles load after this file: the map rules below use one more class to win. */
+
+/* Markers take the color of their state; the label is the VehicleMapState pill, not a Leaflet box. */
+.fp-marker {
+  stroke-width: 3;
+  fill-opacity: 0.35;
+}
+
+.fp-marker--normal {
+  stroke: var(--color-map-normal);
+  fill: var(--color-map-normal);
+}
+
+.fp-marker--no-signal {
+  stroke: var(--color-map-no-signal);
+  fill: var(--color-map-no-signal);
+}
+
+.fp-map .fp-marker__label {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.fp-map .fp-marker__label::before {
+  display: none;
+}
+
+.fp-marker__label .fp-map-state {
+  box-shadow: var(--shadow-card);
+}
+
+/* Liquid glass, only for what floats over the map: strong blur with saturation, a light sheen
+   from the top, a bright edge where the light hits and a soft shadow. The surface keeps at least
+   half white, so the text stays readable; solid when blur is missing or less transparency is asked. */
+@supports (backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .fp-map__status,
+    .fp-map .fp-map-legend,
+    .fp-map .leaflet-control.leaflet-bar {
+      border: 1px solid color-mix(in srgb, var(--color-surface-card) 55%, transparent);
+      backdrop-filter: blur(20px) saturate(180%);
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb, var(--color-surface-card) 90%, transparent),
+        inset 0 -1px 0 color-mix(in srgb, var(--color-surface-card) 25%, transparent),
+        0 12px 32px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+    }
+
+    .fp-map .fp-map-legend {
+      border-radius: 20px;
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-surface-card) 78%, transparent),
+        color-mix(in srgb, var(--color-surface-card) 50%, transparent)
+      );
+    }
+
+    .fp-map__status {
+      border-color: color-mix(in srgb, var(--color-surface-card) 20%, transparent);
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-bg-inverse-raised) 70%, transparent),
+        color-mix(in srgb, var(--color-bg-inverse) 85%, transparent)
+      );
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb, var(--color-surface-card) 30%, transparent),
+        0 12px 32px color-mix(in srgb, var(--color-text-primary) 25%, transparent);
+    }
+
+    .fp-map .leaflet-control.leaflet-bar {
+      overflow: hidden;
+      border-radius: 16px;
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-surface-card) 78%, transparent),
+        color-mix(in srgb, var(--color-surface-card) 50%, transparent)
+      );
+    }
+
+    .fp-map .leaflet-control.leaflet-bar a {
+      border-color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+      background: none;
+    }
+  }
+}
+
+.fp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-card);
+  font-size: 0.875rem;
+}
+
+.fp-table th {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-border-default);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.fp-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
+}
+
+.fp-table tbody tr:hover td {
+  background: var(--color-bg-page);
+}
+
+.fp-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.fp-table td:first-child {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.fp-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-brand-primary-soft);
+  color: var(--color-text-brand);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Phones (Figma mobile web, Confluence 3. UX/UI): the side menu becomes a bottom bar,
+   the list goes under the map and the table becomes cards. */
+@media (max-width: 768px) {
+  .fp-shell {
+    flex-direction: column-reverse;
+  }
+
+  .fp-sidebar {
+    flex-direction: row;
+    width: auto;
+    padding: 8px;
+  }
+
+  .fp-sidebar .fp-brand,
+  .fp-sidebar__who {
+    display: none;
+  }
+
+  .fp-sidebar__nav {
+    flex-direction: row;
+    flex: 1;
+  }
+
+  .fp-sidebar__user {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .fp-map__status {
+    top: 12px;
+    right: 12px;
+  }
+
+  .fp-map .fp-map-legend {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    padding: 10px 12px;
+  }
+
+  .fp-map .fp-map-legend .fp-map-state {
+    padding: 2px 8px;
+    font-size: 0.75rem;
+  }
+
+  .fp-main {
+    min-height: 0;
+  }
+
+  .fp-topbar {
+    padding: 12px 16px;
+  }
+
+  .fp-livemap {
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .fp-map {
+    flex: none;
+    order: -1;
+    height: 55vh;
+  }
+
+  .fp-livemap__list {
+    width: auto;
+    overflow: visible;
+    border-right: 0;
+  }
+
+  .fp-content {
+    padding: 16px;
+  }
+
+  .fp-table,
+  .fp-table tbody,
+  .fp-table tr,
+  .fp-table td {
+    display: block;
+  }
+
+  .fp-table {
+    border: 0;
+    background: none;
+  }
+
+  .fp-table thead {
+    display: none;
+  }
+
+  .fp-table tr {
+    margin-bottom: 8px;
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-card);
+    background: var(--color-surface-card);
+  }
+
+  .fp-table td {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 14px;
+  }
+
+  .fp-table td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+  }
+}
