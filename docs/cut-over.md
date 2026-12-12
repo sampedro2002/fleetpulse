@@ -57,7 +57,7 @@ owners. Dev source paths are as on `origin/dev`.
 | landing | | `apps/landing/` | |
 | Tauri / Android | | `apps/web/src-tauri`, `docs/spikes/ftw-25/react-tauri/` | |
 | Terraform / deploy | | `infra/terraform/`, `.github/workflows/deploy.yml`, `release-apps.yml` | |
-| ZAP baseline (optional in CI) | | `pnpm security:zap` (`.zap/rules.tsv`, `.env.zap.example`) | |
+| Local ZAP baseline | | `pnpm security:zap` (`.zap/rules.tsv`, `.env.zap.example`) | |
 | SonarCloud quality gate + coverage upload | | `.github/workflows/ci.yml` (sonarqube job), `docs/devops/sonarqube.md` | |
 
 ## 4. Ponytail debt
