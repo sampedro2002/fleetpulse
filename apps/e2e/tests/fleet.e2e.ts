@@ -66,7 +66,7 @@ test.beforeEach(async ({ page }) => {
 
 test("login with Keycloak shows the user", async ({ page }) => {
   await expect(page.getByText("Ana Operator")).toBeVisible();
-  await expect(page).toHaveURL(`${ORIGIN}/`);
+  await expect(page).toHaveURL(`${ORIGIN}/app/`);
 });
 
 test("vehicle list shows the vehicles of the API", async ({ page }) => {
