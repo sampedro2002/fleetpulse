@@ -40,6 +40,34 @@ pipeline {
         sh 'pnpm turbo run build lint check-types test --env-mode=loose --concurrency=2'
       }
     }
+
+    stage('SonarQube') {
+      steps {
+        script {
+          try {
+            withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+              sh '''
+                SONAR_URL="${SONAR_HOST_URL:-https://sonarcloud.io}"
+                npx -y @sonar/scan \
+                  -Dsonar.projectKey=sampedro2002_fleetpulse \
+                  -Dsonar.organization=sampedro2002 \
+                  -Dsonar.host.url="$SONAR_URL" \
+                  -Dsonar.sources=apps,packages \
+                  -Dsonar.exclusions="**/node_modules/**,**/dist/**,**/build/**,**/*.test.*,**/*.spec.*" \
+                  -Dsonar.coverage.jacoco.xmlReportPaths="apps/backend/services/*/build/reports/jacoco/test/jacocoTestReport.xml,apps/backend/libs/*/build/reports/jacoco/test/jacocoTestReport.xml" \
+                  -Dsonar.qualitygate.wait=true
+              '''
+            }
+          } catch (Exception e) {
+            if (e.getMessage()?.contains('sonar-token')) {
+              echo "SonarQube skipped: create Secret Text credential 'sonar-token' in Jenkins to enable"
+            } else {
+              throw e
+            }
+          }
+        }
+      }
+    }
   }
 
   post {
