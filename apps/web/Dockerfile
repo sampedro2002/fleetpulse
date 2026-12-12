@@ -8,6 +8,7 @@ RUN corepack enable
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
 COPY packages/api-contract ./packages/api-contract
+COPY packages/typescript-config ./packages/typescript-config
 COPY packages/ui ./packages/ui
 COPY apps/web ./apps/web
 

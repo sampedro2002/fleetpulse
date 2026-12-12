@@ -9,6 +9,10 @@
 packages/*
 !packages/ui
 !packages/ui/**
+!packages/eslint-config
+!packages/eslint-config/**
+!packages/typescript-config
+!packages/typescript-config/**
 !apps
 apps/*
 !apps/landing

@@ -10,12 +10,14 @@ WORKDIR /workspace
 RUN corepack enable
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
+COPY packages/eslint-config ./packages/eslint-config
+COPY packages/typescript-config ./packages/typescript-config
 COPY packages/ui ./packages/ui
 COPY apps/landing ./apps/landing
 
 RUN pnpm install --frozen-lockfile --filter @fleetpulse/landing... \
     && pnpm --filter @fleetpulse/landing run build \
-    && pnpm --filter @fleetpulse/landing deploy --prod /prod \
+    && pnpm --filter @fleetpulse/landing deploy --prod --legacy /prod \
     && cp -r apps/landing/dist /prod/dist
 
 FROM docker.io/library/node:24-alpine AS runtime

@@ -11,6 +11,8 @@ packages/*
 !packages/ui/**
 !packages/api-contract
 !packages/api-contract/**
+!packages/typescript-config
+!packages/typescript-config/**
 !apps
 apps/*
 !apps/web
