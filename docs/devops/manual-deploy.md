@@ -33,14 +33,16 @@ test -z "$(git status --porcelain)"
 
 SHA=$(git rev-parse HEAD)
 
-publish() {  # publish <repository> <service> <Dockerfile>
-  podman build -f "$3" -t "docker.io/bnsampedro/$1:$2-$SHA" -t "docker.io/bnsampedro/$1:$2-qa" .
-  podman push "docker.io/bnsampedro/$1:$2-$SHA"
-  podman push "docker.io/bnsampedro/$1:$2-qa"
+publish() {  # publish <repository> <service> <Dockerfile> [build-args...]
+  local repo=$1 svc=$2 dockerfile=$3
+  shift 3
+  podman build -f "$dockerfile" "$@" -t "docker.io/bnsampedro/$repo:$svc-$SHA" -t "docker.io/bnsampedro/$repo:$svc-qa" .
+  podman push "docker.io/bnsampedro/$repo:$svc-$SHA"
+  podman push "docker.io/bnsampedro/$repo:$svc-qa"
 }
-publish fleetpulsefrontend fleet-app frontend/apps/fleet/Dockerfile
-publish fleetpulsebackend core-api backend/services/core-api/Dockerfile
-publish fleetpulsebackend api-gateway backend/services/api-gateway/Dockerfile
+publish fleetpulsefrontend fleet-app apps/web/Dockerfile
+publish fleetpulsebackend core-api apps/backend/Dockerfile --build-arg SERVICE=core-api
+publish fleetpulsebackend api-gateway apps/backend/Dockerfile --build-arg SERVICE=api-gateway
 ```
 
 Run the block in a Bash script or subshell so a failed check stops the release.

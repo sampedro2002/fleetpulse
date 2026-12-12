@@ -75,8 +75,8 @@ fleetpulse/
 | Old | New |
 | --- | --- |
 | `apps/<app>` | `frontend/apps/<app>` |
-| `packages/ui` | `frontend/packages/ui` |
-| `packages/contracts/*` | `contracts/openapi/*` |
+| `packages/ui` | `packages/ui` |
+| `packages/contracts/*` | `packages/api-contract/*` |
 | `backend/<service>` | `backend/services/<service>` |
 | Gradle project `:backend:<service>` | `:backend:services:<service>` |
 | `automation/n8n` | `infra/automation/n8n` |

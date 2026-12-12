@@ -1,15 +1,5 @@
-# Keep the build context small: only what Gradle needs to produce the jars.
-# Front-end Dockerfiles use their own Dockerfile.dockerignore override.
-.git
-.husky
-**/build/
-node_modules
 **/node_modules
-.env
-.env.*
-docs
-frontend
-contracts
-infra
-tests
-.turbo
+**/build
+**/.gradle
+**/.kotlin
+**/.env
