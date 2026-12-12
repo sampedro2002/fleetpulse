@@ -26,19 +26,18 @@ CI/CD and PR workflow, 6.2 AWS cloud infrastructure, 4.6 to 4.8 APIs, 5.x Data a
 
 ## 2. Expected evidence by environment
 
-QA collects the evidence on every deploy to `test` (the ZAP baseline runs after each
-successful deploy, FTW-101). Production is promoted through the weekly PR to `main` (6.1);
-until the FTW-101 scans stop being report-only, the "0 high findings" gate is a manual check
-of their reports. Evidence is kept as pipeline artifacts or screenshots with date, build and
-result (8.1).
+Run the OWASP ZAP baseline locally before deploying to QA (FTW-101). Production is promoted
+through the weekly PR to `main` (6.1); until the FTW-101 scans stop being report-only, the
+"0 high findings" gate is a manual check of their reports. Evidence is kept as local reports,
+pipeline artifacts or screenshots with date, build and result (8.1).
 
 | Risk | Evidence in QA | Evidence in production |
 | --- | --- | --- |
 | A01 | Permission tests for every row of the 7.1 matrix pass in CI; another account or a missing role gets 403; an expired or revoked link shows no location | A driver cannot open admin routes; a token from the QA realm is rejected |
-| A02 | ZAP report without TLS or cookie findings; HSTS present; no secrets in the repository or images | Valid certificate and HSTS on the public domain; secrets only in Secrets Manager |
-| A03 | ZAP baseline with 0 high injection findings; malformed input rejected with 400 | ZAP passive scan on the release; no injection errors in Sentry |
+| A02 | Local ZAP report without TLS or cookie findings; HSTS present; no secrets in the repository or images | Valid certificate and HSTS on the public domain; secrets only in Secrets Manager |
+| A03 | Local ZAP baseline with 0 high injection findings; malformed input rejected with 400 | No injection errors in Sentry |
 | A04 | TC-US12 and TC-US13 of 8.1 pass | Every command has its audit entry with user, time, reason and result |
-| A05 | ZAP finds the security headers (CSP, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`); a request from another origin gets 403 | Header check on the public domain; only the gateway and the GPS port are public |
+| A05 | Local ZAP scan finds the security headers (CSP, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`); a request from another origin gets 403 | Header check on the public domain; only the gateway and the GPS port are public |
 | A06 | Dependency-Check, `pnpm audit` and Trivy reports with 0 high findings, or each one justified | Promoted images are the same scanned images (same commit tag) |
 | A07 | 5 wrong passwords lock the account; an expired token gets 401; realm export matches 7.1 | Production realm export matches 7.1; PKCE required on public clients |
 | A08 | Invalid webhook signature rejected; repeated event applied once; direct push to a protected branch refused | Branch protection active on `main`; payment events processed once |
@@ -54,9 +53,9 @@ What the code on `dev` already shows for each control. **Done** = present in the
 | --- | --- | --- | --- |
 | A01 | Partial | The gateway validates the Keycloak JWT (`apps/backend/services/api-gateway/.../config/SecurityConfig.java`, OAuth2 Resource Server); roles defined in `infra/keycloak/realm-fleetpulse.json` | `@PreAuthorize` and permission tests in the Core API (FTW-94); expiring links (FTW-73) |
 | A02 | Partial | HSTS in `SecurityHeadersWebFilter.java` and `infra/Caddyfile`; secrets read from AWS Secrets Manager in `infra/terraform/modules/compute`; `.env.example` holds no real secrets | Cloudflare TLS and WAF (FTW-49); Stripe Checkout (FTW-77) |
-| A03 | Partial | No request validation yet. The passive ZAP baseline in `.github/workflows/security.yml` reports injection and header findings on the QA site (FTW-101) | Bean Validation and tests (FTW-55); GraphQL endpoint (FTW-44); ZAP active scan |
+| A03 | Partial | No request validation yet. Run the ZAP passive baseline locally to review injection and header findings before QA (FTW-101) | Bean Validation and tests (FTW-55); GraphQL endpoint (FTW-44); ZAP active scan |
 | A04 | Partial | Engine stop safety rules in `apps/backend/services/core-api/.../commands/domain/SafeParkedPolicy.java` (FTW-87); SDD specs in `docs/specs/` | Acceptance tests (FTW-97) |
-| A05 | Partial | `SecurityHeadersWebFilter.java` sets CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and removes `Server`; `infra/Caddyfile` sends the same headers plus the page CSP to the landing and `/app/*`; CORS per environment in `application.yml`, `infra/compose.qa.yaml` and `infra/compose.prod.yaml` | CORS in the Core API (FTW-56); the ZAP baseline runs but is report-only (FTW-101) |
+| A05 | Partial | `SecurityHeadersWebFilter.java` sets CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and removes `Server`; `infra/Caddyfile` sends the same headers plus the page CSP to the landing and `/app/*`; CORS per environment in `application.yml`, `infra/compose.qa.yaml` and `infra/compose.prod.yaml` | CORS in the Core API (FTW-56); run the ZAP baseline locally to check headers (FTW-101) |
 | A06 | Partial | `security.yml` runs OWASP Dependency-Check (HTML + SARIF, CVSS >= 9 blocks) and `pnpm audit --audit-level=high` (report only) on PRs, weekly and on demand; `pnpm install --frozen-lockfile` and Gradle build in `.github/workflows/ci.yml` | Trivy image scan (FTW-47); raise the thresholds and make the jobs required once the backlog is clean (FTW-101) |
 | A07 | Done (config) | `realm-fleetpulse.json`: `bruteForceProtected`, `failureFactor: 5`, password policy `length(8)` + `passwordHistory(3)`, `accessTokenLifespan: 300`, `revokeRefreshToken: true`, PKCE `S256` | Lockout test in QA; Resource Server in the Core API (FTW-56) |
 | A08 | Partial | Images tagged with `github.sha` in `.github/workflows/deploy.yml`; `CODEOWNERS`; commitlint workflow; lockfiles committed | Signed webhook (FTW-77); n8n promotion (FTW-84); command history (FTW-86) |

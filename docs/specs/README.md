@@ -38,7 +38,7 @@ development) means that logs, metrics and Sentry errors are defined with each fe
 | [`FTW-78.md`](FTW-78.md) | Fleet assistant with Spring AI (POST /assistant/ask, OpenAI-compatible model) |
 | [`FTW-89.md`](FTW-89.md) | apps/fleet packaged with Tauri for desktop and Android (QA and PROD) |
 | [`FTW-91.md`](FTW-91.md) | Tauri build pipeline (Windows and Android) per environment |
-| [`FTW-101.md`](FTW-101.md) | Dependency-Check, pnpm audit, ZAP baseline and security headers |
+| [`FTW-101.md`](FTW-101.md) | Dependency-Check, pnpm audit, local ZAP baseline and security headers |
 | [`FTW-121.md`](FTW-121.md) | Site24x7 uptime checks per environment, with gateway health through Caddy |
 | [`FTW-125.md`](FTW-125.md) | Docker image versioning |
 | [`FTW-126.md`](FTW-126.md) | Publish every QA image to Docker Hub and enable QA web profile |
