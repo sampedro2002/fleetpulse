@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Answers request errors (400 and the like) with the {@code Error} schema of
- * {@code contracts/openapi/components.yaml}: {@code code} and {@code message}. 401/403 are
+ * {@code packages/api-contract/components.yaml}: {@code code} and {@code message}. 401/403 are
  * written by the security entry point and access-denied handler instead.
  */
 @RestControllerAdvice
