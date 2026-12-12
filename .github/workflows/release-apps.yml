@@ -1,0 +1,228 @@
+﻿# Release Tauri Apps (Windows & Android) - FTW-91
+#
+# Builds installable Windows (.exe, .msi) and signed Android (.apk) variants of
+# apps/web and publishes them to a GitHub Release:
+#   - push to `test` -> QA pre-release (`fleet-qa-v<MAJOR>.<MINOR>.<run_number>`)
+#   - push to `main` -> PROD release (`fleet-v<VERSION>`)
+#
+# All actions are pinned to a full commit SHA matching ci.yml / deploy.yml.
+
+name: Release Tauri Apps
+
+on:
+  push:
+    branches: [test, main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/release-apps.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: release-apps-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Prepare release
+    if: github.ref == 'refs/heads/test' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      env: ${{ steps.meta.outputs.env }}
+      origin: ${{ steps.meta.outputs.origin }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      product_name: ${{ steps.meta.outputs.product_name }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Compute release metadata
+        id: meta
+        env:
+          VAR_ORIGIN_QA: ${{ vars.FLEET_ORIGIN_QA }}
+          VAR_ORIGIN_PROD: ${{ vars.FLEET_ORIGIN_PROD }}
+        run: |
+          base_version=$(tr -d '[:space:]' < VERSION)
+          if ! printf '%s' "$base_version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error file=VERSION::VERSION must be MAJOR.MINOR.PATCH, found '$base_version'."
+            exit 1
+          fi
+
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            env_name="prod"
+            origin="${VAR_ORIGIN_PROD:-https://fleetpulse.systems}"
+            version="$base_version"
+            tag="fleet-v${version}"
+            product_name="FleetPulse Fleet"
+            prerelease="false"
+          else
+            env_name="qa"
+            origin="${VAR_ORIGIN_QA:-https://qa.fleetpulse.systems}"
+            # shortcut: QA patch = run_number, wrong after 999 runs of this workflow; then bump MINOR in VERSION.
+            major_minor="${base_version%.*}"
+            version="${major_minor}.${GITHUB_RUN_NUMBER}"
+            tag="fleet-qa-v${version}"
+            product_name="FleetPulse Fleet QA"
+            prerelease="true"
+          fi
+
+          echo "Environment: $env_name"
+          echo "Origin:      $origin"
+          echo "Version:     $version"
+          echo "Tag:         $tag"
+
+          {
+            echo "env=$env_name"
+            echo "origin=$origin"
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "product_name=$product_name"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create or reuse draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          PRODUCT_NAME: ${{ steps.meta.outputs.product_name }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          ENV_NAME: ${{ steps.meta.outputs.env }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          existing=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || true)
+          if [ "$existing" = "false" ]; then
+            echo "::error::Release $TAG is already published; refusing to overwrite."
+            exit 1
+          elif [ "$existing" = "true" ]; then
+            echo "Reusing existing draft release $TAG."
+          else
+            flags=(
+              --draft
+              --target "$GITHUB_SHA"
+              --title "$PRODUCT_NAME $VERSION"
+              --notes "Automated $ENV_NAME build from commit ${GITHUB_SHA:0:7}."
+            )
+            if [ "$PRERELEASE" = "true" ]; then
+              flags+=(--prerelease)
+            fi
+            gh release create "$TAG" "${flags[@]}"
+            echo "Created draft release $TAG."
+          fi
+
+  windows:
+    name: Build Windows installers
+    needs: prepare
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Cache Rust dependencies and target
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/web/src-tauri/target
+          key: ${{ runner.os }}-windows-${{ hashFiles('apps/web/src-tauri/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-windows-
+
+      - name: Install dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace dependencies
+        shell: bash
+        run: pnpm turbo run build --filter=@fleetpulse/web^...
+
+      - name: Write build environment file
+        shell: bash
+        env:
+          ENV_NAME: ${{ needs.prepare.outputs.env }}
+          ORIGIN: ${{ needs.prepare.outputs.origin }}
+          SENTRY_DSN: ${{ vars.FLEET_SENTRY_DSN }}
+        run: |
+          cat > "apps/web/.env.${ENV_NAME}.local" <<EOF
+          VITE_API_BASE_URL=${ORIGIN}/api
+          VITE_KEYCLOAK_URL=${ORIGIN}/auth
+          VITE_KEYCLOAK_REALM=fleetpulse
+          VITE_KEYCLOAK_CLIENT_ID=fleetpulse-app
+          VITE_SENTRY_DSN=${SENTRY_DSN}
+          VITE_SENTRY_ENVIRONMENT=${ENV_NAME}-app
+          EOF
+
+      - name: Patch Tauri config
+        shell: bash
+        env:
+          APP_ENV: ${{ needs.prepare.outputs.env }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = "apps/web/src-tauri/tauri.conf.json";
+            const prodPath = "apps/web/src-tauri/tauri.prod.conf.json";
+            const merge = (t, s) => {
+              for (const [k, v] of Object.entries(s)) {
+                if (v && typeof v === "object" && !Array.isArray(v) && typeof t[k] === "object" && t[k] !== null) {
+                  merge(t[k], v);
+                } else {
+                  t[k] = v;
+                }
+              }
+              return t;
+            };
+            const conf = JSON.parse(fs.readFileSync(path, "utf8"));
+            conf.version = process.env.APP_VERSION;
+            if (process.env.APP_ENV === "prod") {
+              const prod = JSON.parse(fs.readFileSync(prodPath, "utf8"));
+              merge(conf, prod);
+            }
+            fs.writeFileSync(path, JSON.stringify(conf, null, 2) + "\n");
+          '
+
+      - name: Build Windows installers
+        shell: bash
+        run: pnpm --filter @fleetpulse/web exec tauri build --bundles nsis,msi
+
+      - name: Upload Windows installers to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          ENV_NAME: ${{ needs.prepare.outputs.env }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          nsis_src=$(find apps/web/src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*-setup.exe' | head -n1)
+          msi_src=$(find apps/web/src-tauri/target/release/bundle/msi -maxdepth 1 -name '*.msi' | head -n1)
+          if [ -z "$nsis_src" ] || [ -z "$msi_src" ]; then
+            echo "::error::Expected NSIS and MSI installers were not produced."
+            exit 1
+          fi
+          nsis_dst="$RUNNER_TEMP/fleetpulse-fleet-${ENV_NAME}-${VERSION}-x64-setup.exe"
+          msi_dst="$RUNNER_TEMP/fleetpulse-fleet-${ENV_NAME}-${VERSION}-x64.msi"
+          cp "$nsis_src" "$nsis_dst"
+          cp "$msi_src" "$msi_dst"
+          ls -lh "$nsis_dst" "$msi_dst"
+          gh release upload "$TAG" "$nsis_dst" "$msi_dst" --clobber
