@@ -401,6 +401,24 @@
         "answer": "Yes. You can change the plan from the app at any time."
       }
     ],
+    "blog-post": [
+      {
+        "title": "Welcome to FleetPulse",
+        "slug": "welcome-to-fleetpulse",
+        "excerpt": "Why we built FleetPulse and what you can do with it.",
+        "content": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "text": "FleetPulse helps people and companies see their vehicles live, get alerts and share the location with their customers."
+              }
+            ]
+          }
+        ]
+      }
+    ],
     "legal-page": [
       {
         "title": "Privacy policy",

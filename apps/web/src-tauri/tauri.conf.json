@@ -3,7 +3,7 @@
   "productName": "FleetPulse Fleet QA",
   "mainBinaryName": "fleetpulse-fleet",
   "version": "0.1.0",
-  "identifier": "com.fleetpulse.fleet",
+  "identifier": "com.fleetpulse.fleet.qa",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -35,6 +35,11 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "wix": {
+        "upgradeCode": "449938c7-a540-4352-a032-3116523518f6"
+      }
+    }
   }
 }

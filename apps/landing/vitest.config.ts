@@ -10,7 +10,9 @@ export default defineConfig({
       reporter: ["lcov", "text"],
       reportsDirectory: "coverage",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}", "src/**/*.d.ts"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}", "src/**/*.d.ts", "src/lib/types.ts"],
+      // types.ts only has TypeScript types (no runtime code).
+      thresholds: { lines: 80 },
     },
   },
 });

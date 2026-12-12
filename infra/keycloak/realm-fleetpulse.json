@@ -104,6 +104,53 @@
       "protocol": "openid-connect"
     },
     {
+      "clientId": "fleetpulse-app",
+      "name": "FleetPulse Tauri Desktop & Android App",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "protocol": "openid-connect",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://tauri.localhost/*##tauri://localhost/*##http://localhost:1420/*"
+      },
+      "redirectUris": [
+        "tauri://localhost",
+        "tauri://localhost/callback",
+        "http://tauri.localhost/callback",
+        "http://localhost:1420/callback",
+        "fleetpulse://auth/callback",
+        "https://qa.fleetpulse.systems/callback",
+        "https://fleetpulse.systems/callback",
+        "https://${env.PUBLIC_HOSTNAME:localhost}/callback"
+      ],
+      "webOrigins": [
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "http://localhost:1420"
+      ],
+      "protocolMappers": [
+        {
+          "name": "can_stop_engine_directly",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "can_stop_engine_directly",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "can_stop_engine_directly",
+            "jsonType.label": "boolean"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "fleetpulse-postman",
       "name": "FleetPulse Postman Workspace",
       "enabled": true,

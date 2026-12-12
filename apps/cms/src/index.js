@@ -13,6 +13,7 @@ const COLLECTION_TYPES = [
   'plan',
   'gps-option',
   'faq',
+  'blog-post',
   'legal-page',
 ];
 
