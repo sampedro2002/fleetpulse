@@ -50,6 +50,26 @@ tasks.test {
     systemProperty("fleetpulse.websocket.redis-forwarding", "false")
 }
 
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    classDirectories.setFrom(sourceSets.main.get().output.classesDirs.asFileTree.matching {
+        include("com/fleetpulse/coreapi/domain/**", "com/fleetpulse/coreapi/application/**")
+    })
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(tasks.jacocoTestCoverageVerification)
+}
+
 openApiGenerate {
     generatorName.set("spring")
     inputSpec.set("$rootDir/../../packages/api-contract/openapi.yaml")

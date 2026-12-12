@@ -21,7 +21,7 @@ runtime** for live fleet data, read-only and limited to the account of the user.
 
 What exists today:
 
-- `backend/services/assistant`: an empty Spring Boot service (`com.fleetpulse.assistant`).
+- `apps/backend/services/assistant`: an empty Spring Boot service (`com.fleetpulse.assistant`).
 - The gateway routes `/assistant/**` to it.
 - `packages/api-contract`: `POST /assistant/ask` (`AskInput.question`, max 500 characters;
   `AskResult.answer`).

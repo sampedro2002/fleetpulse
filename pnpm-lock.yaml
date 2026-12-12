@@ -209,9 +209,6 @@ importers:
       '@fleetpulse/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
-      '@playwright/test':
-        specifier: ^1.65.2
-        version: 1.65.2
       '@tauri-apps/cli':
         specifier: ^2.13.0
         version: 2.13.0

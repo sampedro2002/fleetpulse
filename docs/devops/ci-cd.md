@@ -90,7 +90,7 @@ Branch model (6.1): every feature branch is cut from `dev`
 `deploy.yml` builds one image per **Dockerfile found in the repo**:
 
 - `apps/backend/services/*` (via `apps/backend/Dockerfile`, `SERVICE=<service>`) → `<DOCKERHUB_USERNAME>/fleetpulsebackend`
-- `frontend/apps/*/Dockerfile` → `<DOCKERHUB_USERNAME>/fleetpulsefrontend`
+- `apps/*/Dockerfile` → `<DOCKERHUB_USERNAME>/fleetpulsefrontend`
 
 ```
 <DOCKERHUB_USERNAME>/fleetpulsebackend:<service>-<full commit sha>
@@ -119,7 +119,7 @@ All four are multi-stage (Temurin 21 JDK → Temurin 21 JRE), copy only the
 unprivileged `fleetpulse` user. `.dockerignore` keeps `node_modules`,
 `**/build/` and `.git` out of the build context.
 
-Front-end apps are published too: `frontend/apps/*/Dockerfile` goes to
+Front-end apps are published too: `apps/*/Dockerfile` goes to
 `<DOCKERHUB_USERNAME>/fleetpulsefrontend` with the `<dir>-app` prefix, so
 `apps/web` produces `fleet-app-qa` / `fleet-app-prod`. The image is
 configured at runtime through the `PUBLIC_*` environment variables of the

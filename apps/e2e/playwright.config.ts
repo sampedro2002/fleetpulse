@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 // (served by `vite preview`). Keycloak, the API and the STOMP socket are
 // mocked in the test, so no backend or QA is needed.
 export default defineConfig({
-  testDir: "e2e",
+  testDir: "tests",
   testMatch: "*.e2e.ts",
   reporter: [["list"], ["html", { open: "never" }]],
   use: { baseURL: "http://localhost:5173/" },
