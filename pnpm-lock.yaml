@@ -140,10 +140,10 @@ importers:
     dependencies:
       '@astrojs/node':
         specifier: ^9.5.5
-        version: 9.5.5(astro@5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@5.9.3))(supports-color@10.2.2)
+        version: 9.5.5(astro@5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@7.0.2))(supports-color@10.2.2)
       astro:
         specifier: ^5.1.0
-        version: 5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@5.9.3)
+        version: 5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@7.0.2)
     devDependencies:
       '@fleetpulse/eslint-config':
         specifier: workspace:*
@@ -161,8 +161,8 @@ importers:
         specifier: 10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
+        specifier: 7.0.2
+        version: 7.0.2
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(jsdom@25.0.1(supports-color@10.2.2))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.51.4)
@@ -9945,10 +9945,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@astrojs/node@9.5.5(astro@5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@5.9.3))(supports-color@10.2.2)':
+  '@astrojs/node@9.5.5(astro@5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@7.0.2))(supports-color@10.2.2)':
     dependencies:
       '@astrojs/internal-helpers': 0.7.6
-      astro: 5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@5.9.3)
+      astro: 5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@7.0.2)
       send: 1.2.1(supports-color@10.2.2)
       server-destroy: 1.0.1
     transitivePeerDependencies:
@@ -15004,7 +15004,7 @@ snapshots:
       estree-walker: 3.0.3
       js-tokens: 10.0.0
 
-  astro@5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@5.9.3):
+  astro@5.18.2(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.32.0)(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(typescript@7.0.2):
     dependencies:
       '@astrojs/compiler': 2.13.1
       '@astrojs/internal-helpers': 0.7.6
@@ -15055,7 +15055,7 @@ snapshots:
       svgo: 4.1.0
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      tsconfck: 3.1.6(typescript@5.9.3)
+      tsconfck: 3.1.6(typescript@7.0.2)
       ultrahtml: 1.7.0
       unifont: 0.7.5
       unist-util-visit: 5.2.0
@@ -15068,7 +15068,7 @@ snapshots:
       yocto-spinner: 0.2.3
       zod: 3.25.76
       zod-to-json-schema: 3.25.2(zod@3.25.76)
-      zod-to-ts: 1.2.0(typescript@5.9.3)(zod@3.25.76)
+      zod-to-ts: 1.2.0(typescript@7.0.2)(zod@3.25.76)
     optionalDependencies:
       sharp: 0.34.5
     transitivePeerDependencies:
@@ -20055,9 +20055,9 @@ snapshots:
       tslib: 2.9.1
       typedarray-dts: 1.0.0
 
-  tsconfck@3.1.6(typescript@5.9.3):
+  tsconfck@3.1.6(typescript@7.0.2):
     optionalDependencies:
-      typescript: 5.9.3
+      typescript: 7.0.2
 
   tslib@2.9.1: {}
 
@@ -20818,9 +20818,9 @@ snapshots:
     dependencies:
       zod: 3.25.76
 
-  zod-to-ts@1.2.0(typescript@5.9.3)(zod@3.25.76):
+  zod-to-ts@1.2.0(typescript@7.0.2)(zod@3.25.76):
     dependencies:
-      typescript: 5.9.3
+      typescript: 7.0.2
       zod: 3.25.76
 
   zod-validation-error@4.0.2(zod@4.4.3):
