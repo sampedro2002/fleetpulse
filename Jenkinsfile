@@ -18,8 +18,9 @@ pipeline {
           if ! command -v java >/dev/null 2>&1; then
             apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless >/dev/null
           fi
-          corepack enable
-          corepack prepare pnpm@11.25.0 --activate
+          if ! command -v pnpm >/dev/null 2>&1; then
+            npm install -g pnpm@11.25.0
+          fi
           node -v
           pnpm -v
           java -version
