@@ -9,16 +9,29 @@ import { useVehicleList } from "./useVehicleList";
 vi.mock("../../services/vehicleService", () => ({ fetchVehicles: vi.fn() }));
 const fetchMock = vi.mocked(fetchVehicles);
 
+let activeClient: QueryClient | undefined;
+let unmountHook: (() => void) | undefined;
+
 function renderList(token: string | null = "t") {
-  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: 0 } } });
+  activeClient = client;
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return renderHook(() => useVehicleList(token), { wrapper }).result;
+  const rendered = renderHook(() => useVehicleList(token), { wrapper });
+  unmountHook = rendered.unmount;
+  return rendered.result;
 }
 
 describe("useVehicleList", () => {
-  // Flush react-query's batched notify (setTimeout) so it fires while jsdom is
-  // still alive instead of after the test environment is torn down.
+  // Unmount the hook, cancel/clear the QueryClient, and flush react-query's
+  // batched notify (setTimeout) while jsdom is still alive.
   afterEach(async () => {
+    unmountHook?.();
+    unmountHook = undefined;
+    if (activeClient) {
+      await activeClient.cancelQueries();
+      activeClient.clear();
+      activeClient = undefined;
+    }
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
@@ -54,6 +67,6 @@ describe("useVehicleList", () => {
     await waitFor(() => expect(result.current.state).toBe("error"));
     expect(fetchMock).toHaveBeenCalledTimes(3);
     result.current.retry();
-    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(3));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
   });
 });
