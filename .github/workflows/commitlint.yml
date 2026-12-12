@@ -50,7 +50,7 @@ jobs:
 
       - name: Lint commit messages or QA promotion title
         env:
-          QA_PROMOTION: ${{ github.base_ref == 'test' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository }}
+          QA_PROMOTION: ${{ ((github.base_ref == 'test' && github.head_ref == 'dev') || (github.base_ref == 'dev' && github.head_ref == 'refactor')) && github.event.pull_request.head.repo.full_name == github.repository }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           if [ "$QA_PROMOTION" = true ]; then
