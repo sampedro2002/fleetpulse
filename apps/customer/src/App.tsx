@@ -1,15 +1,13 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from "react-leaflet";
+import type { components } from "@fleetpulse/api-contract";
 import { VehicleMapState } from "@fleetpulse/ui";
 
 // The customer link has no login: polling the public endpoint is enough (FTW-62).
 export const POLL_MS = 5000;
 
-interface Track {
-  plate: string;
-  live?: { lat: number; lon: number; speed?: number; recordedAt: string; online: boolean };
-}
+type Track = components["schemas"]["PublicTrack"];
 
 const MESSAGES: Record<number, string> = {
   404: "This tracking link does not exist.",
