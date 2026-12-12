@@ -42,6 +42,12 @@ pipeline {
     }
 
     stage('SonarQube') {
+      when {
+        anyOf {
+          branch 'main'
+          changeRequest()
+        }
+      }
       steps {
         script {
           try {
