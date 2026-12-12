@@ -37,7 +37,7 @@ pipeline {
 
     stage('Build, Lint, Typecheck & Test') {
       steps {
-        sh 'pnpm turbo run build lint check-types test'
+        sh 'pnpm turbo run build lint check-types test --env-mode=loose --concurrency=2'
       }
     }
   }
