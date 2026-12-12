@@ -31,6 +31,7 @@ pipeline {
     stage('Install Dependencies') {
       steps {
         sh 'pnpm install --frozen-lockfile'
+        sh 'pnpm --filter @fleetpulse/e2e exec playwright install chromium'
       }
     }
 
