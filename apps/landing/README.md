@@ -36,7 +36,7 @@ Optional: copy `.env.example` to `.env` to change `CMS_URL` or the cache
 | `pnpm build` | Builds `dist/` (server + client assets) |
 | `pnpm start` | Runs the built server (`node dist/server/entry.mjs`) |
 | `pnpm test` | Vitest unit tests (fake Strapi built from the CMS seed) |
-| `pnpm typecheck` / `pnpm lint` | Types and ESLint |
+| `pnpm check-types` / `pnpm lint` | Types and ESLint |
 
 ## Docker
 

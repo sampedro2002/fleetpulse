@@ -8,8 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "start": "node ./dist/server/entry.mjs",
-    "lint": "eslint .",
-    "typecheck": "astro sync && tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "check-types": "astro sync && tsc --noEmit",
     "test": "vitest run"
   },
