@@ -39,8 +39,7 @@ The user decides the date, once every FTW-137 task is merged into
    the dev gate before the switch; the JaCoCo XML from FTW-139 is ready, and
    coverage upload follows with Sonar.
 4. Re-enable the deploy workflows (`.github/workflows/deploy.yml`,
-   `release-apps.yml`) and the ZAP baseline in `security.yml` once there is a
-   QA environment to scan (`.zap/rules.tsv`, `QA_BASE_URL` variable).
+   `release-apps.yml`) once there is a QA environment (ZAP baseline runs locally via `pnpm security:zap` and `.zap/rules.tsv`).
 
 Until the cut-over, `dev` keeps receiving unrelated merges: rebase this
 sprint's branches onto `origin/refactor`, never onto `dev`.
@@ -58,7 +57,7 @@ owners. Dev source paths are as on `origin/dev`.
 | landing | | `apps/landing/` | |
 | Tauri / Android | | `apps/web/src-tauri`, `docs/spikes/ftw-25/react-tauri/` | |
 | Terraform / deploy | | `infra/terraform/`, `.github/workflows/deploy.yml`, `release-apps.yml` | |
-| ZAP baseline | | `.github/workflows/security.yml` (zap-baseline, `.zap/rules.tsv`) | |
+| ZAP baseline (optional in CI) | | `pnpm security:zap` (`.zap/rules.tsv`, `.env.zap.example`) | |
 | SonarCloud quality gate + coverage upload | | `.github/workflows/ci.yml` (sonarqube job), `docs/devops/sonarqube.md` | |
 
 ## 4. Ponytail debt
