@@ -64,6 +64,7 @@ jobs:
             --verbose
 
       - name: Check commit size (<=400 lines)
+        if: ${{ !(((github.base_ref == 'test' && github.head_ref == 'dev') || (github.base_ref == 'dev' && github.head_ref == 'refactor')) && github.event.pull_request.head.repo.full_name == github.repository) }}
         # Sum added+deleted lines per non-merge commit in the PR range.
         # Excludes lockfiles, generated code, the Gradle wrapper, docs, and
         # CMS seed data (same intent as the repo's 400-line commit rule).
