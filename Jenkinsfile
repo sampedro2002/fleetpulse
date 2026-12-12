@@ -45,7 +45,7 @@ pipeline {
       steps {
         script {
           try {
-            withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+            withCredentials([string(credentialsId: 'sonar_token', variable: 'SONAR_TOKEN')]) {
               sh '''
                 SONAR_URL="${SONAR_HOST_URL:-https://sonarcloud.io}"
                 npx -y @sonar/scan \
@@ -59,8 +59,8 @@ pipeline {
               '''
             }
           } catch (Exception e) {
-            if (e.getMessage()?.contains('sonar-token')) {
-              echo "SonarQube skipped: create Secret Text credential 'sonar-token' in Jenkins to enable"
+            if (e.getMessage()?.contains('sonar_token')) {
+              echo "SonarQube skipped: create Secret Text credential 'sonar_token' in Jenkins to enable"
             } else {
               throw e
             }
